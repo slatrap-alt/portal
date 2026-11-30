@@ -651,7 +651,7 @@ function render(){
  renderAlerts();
  renderSupplierReadOnly();
 }
-function stopAll(){stops.forEach(s=>{try{s()}catch(e){}});stops=[];sourceState={stock:false,cut:false,pricing:false,manual:false,clients:false,tasks:false};sourceStatus={stock:'pending',cut:'pending',pricing:'pending',manual:'pending',clients:false,tasks:false};customerFiles=[];workTasks=[];supplierLedger=null;renderSources()}
+function stopAll(){stops.forEach(s=>{try{s()}catch(e){}});stops=[];sourceState={stock:false,cut:false,pricing:false,manual:false,clients:false,tasks:false};sourceStatus={stock:'pending',cut:'pending',pricing:'pending',manual:'pending',clients:'pending',tasks:'pending'};customerFiles=[];workTasks=[];supplierLedger=null;renderSources()}
 function connect(u){stopAll();user=u;if(!u){$('dashboard').hidden=true;$('dashboard').style.display='none';$('login-screen').hidden=false;$('login-screen').style.display='grid';return}
  $('login-screen').hidden=true;$('login-screen').style.display='none';$('dashboard').hidden=false;$('dashboard').style.display='block';
  const uid=u.uid;
@@ -669,12 +669,7 @@ function connect(u){stopAll();user=u;if(!u){$('dashboard').hidden=true;$('dashbo
   const state=$('supplier-source-state');if(state)state.textContent=snap.exists?'Hesaplama · Canlı veri':'Hesaplama kaydı bulunamadı';
  },err=>{console.error('supplier-ledger-source',err);supplierLedger=null;const state=$('supplier-source-state');if(state)state.textContent='Kaynak bağlantı hatası';renderSupplierReadOnly()});
  stops.push(supplierLedgerStop);
- const stopSupplier=db.collection('acanlar_supplier_debts').doc(uid).onSnapshot(snap=>{
-  supplierDebts=snap.exists&&Array.isArray(snap.data().items)?snap.data().items:[];
-  renderSupplierDebts();
-  const state=$('supplier-sync-state');if(state)state.textContent='Canlı eşitleme aktif · '+supplierDebts.length+' kayıt';
- },err=>{console.error('supplier-debts',err);const state=$('supplier-sync-state');if(state)state.textContent='Bağlantı hatası';});
- stops.push(stopSupplier);
+
 }
 try{
  if(!window.firebase||!firebase.initializeApp) throw new Error('Firebase kitaplıkları yüklenemedi. İnternet bağlantısı veya içerik engelleyici erişimi kesiyor olabilir.');
@@ -685,32 +680,5 @@ try{
 
 $('logout').addEventListener('click',()=>auth.signOut());
 
-$('supplier-date').value=new Date().toISOString().slice(0,10);
-$('supplier-debt-form').addEventListener('submit',async e=>{
- e.preventDefault();
- const amount=Number($('supplier-amount').value);
- if(!Number.isFinite(amount)||amount<=0){alert('Geçerli bir borç tutarı gir.');return}
- const record={id:'sup_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),supplier:$('supplier-name').value.trim(),description:$('supplier-description').value.trim(),invoice:$('supplier-invoice').value.trim(),date:$('supplier-date').value,due:$('supplier-due').value,amount,payments:[],note:$('supplier-note').value.trim(),createdAt:Date.now()};
- if(!record.supplier)return;
- supplierDebts=[record,...supplierDebts];
- try{await saveSupplierDebts();e.target.reset();$('supplier-date').value=new Date().toISOString().slice(0,10);renderSupplierDebts()}
- catch(err){supplierDebts=supplierDebts.filter(x=>x.id!==record.id);renderSupplierDebts();alert('Kayıt kaydedilemedi: '+(err.message||err))}
-});
-$('supplier-debt-list').addEventListener('click',async e=>{
- const card=e.target.closest('.supplier-card');if(!card)return;
- const id=card.dataset.supplierId,item=supplierDebts.find(x=>x.id===id);if(!item)return;
- if(e.target.closest('.supplier-pay')){
-  const input=card.querySelector('.supplier-payment-amount'),amount=Number(input&&input.value),balance=supplierBalance(item);
-  if(!Number.isFinite(amount)||amount<=0||amount>balance+0.001){alert('Ödeme tutarı kalan borçtan büyük olamaz.');return}
-  const payment={id:'pay_'+Date.now(),amount,date:new Date().toISOString().slice(0,10)};
-  item.payments=[...(Array.isArray(item.payments)?item.payments:[]),payment];
-  try{await saveSupplierDebts();renderSupplierDebts()}catch(err){item.payments=item.payments.filter(p=>p.id!==payment.id);renderSupplierDebts();alert('Ödeme kaydedilemedi: '+(err.message||err))}
- }
- if(e.target.closest('.supplier-delete')){
-  if(!confirm((item.supplier||'Tedarikçi')+' borç kaydı silinsin mi?'))return;
-  const before=supplierDebts;supplierDebts=supplierDebts.filter(x=>x.id!==id);
-  try{await saveSupplierDebts();renderSupplierDebts()}catch(err){supplierDebts=before;renderSupplierDebts();alert('Kayıt silinemedi: '+(err.message||err))}
- }
-});
 })();
 </script></body></html>
