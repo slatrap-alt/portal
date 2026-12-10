@@ -341,6 +341,8 @@ const visibleItems=cid=>itemsOf(cid).filter(i=>editMode||!opts.hideEmpty||(i.pho
 const coverOf=c=>{if(c.cover){for(const i of itemsOf(c.id)){const p=(i.photos||[]).find(p=>p.id===c.cover);if(p)return p}}for(const i of itemsOf(c.id))if((i.photos||[]).length)return i.photos[0];return null};
 
 /* ================= Fotoğraf deposu (Supabase, özel) ================= */
+/* Stüdyo görselleri (katalog/foto/) sitenin kendi dosyalarıdır; giriş gerektirmez, silinmez. */
+const isStudio=p=>String(p||'').startsWith('foto/');
 const photoCfg=(()=>{try{const v=JSON.parse(localStorage.getItem(PHOTO_CONFIG_KEY)||'null');if(v&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(String(v.url||'').replace(/\/+$/,''))&&v.key)return {url:String(v.url).replace(/\/+$/,''),key:String(v.key)}}catch{}return DEFAULT_PHOTO})();
 const endpoint=(path,read)=>photoCfg.url+'/storage/v1/object/'+(read?'authenticated/':'')+PHOTO_BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/');
 async function photoHeaders(){const u=auth&&auth.currentUser;if(!u)throw Error('Fotoğraf için önce giriş yap.');return {apikey:photoCfg.key,Authorization:'Bearer '+await u.getIdToken()}}
@@ -351,13 +353,13 @@ async function cacheGet(k){const d=await idb;if(!d)return null;return new Promis
 async function cachePut(k,v){const d=await idb;if(!d)return;try{d.transaction('img','readwrite').objectStore('img').put(v,k)}catch{}}
 async function cacheDel(k){const d=await idb;if(!d)return;try{d.transaction('img','readwrite').objectStore('img').delete(k)}catch{}}
 const urlCache=new Map(),loading=new Map();
-function imgUrl(path){if(urlCache.has(path))return Promise.resolve(urlCache.get(path));if(loading.has(path))return loading.get(path);const job=(async()=>{let blob=await cacheGet(path);if(!blob){const r=await fetch(endpoint(path,true),{headers:await photoHeaders()});if(!r.ok){let b;try{b=await r.json()}catch{}throw photoError(r.status,b)}blob=await r.blob();await cachePut(path,blob)}const u=URL.createObjectURL(blob);urlCache.set(path,u);return u})();loading.set(path,job);job.finally(()=>loading.delete(path));return job}
+function imgUrl(path){if(urlCache.has(path))return Promise.resolve(urlCache.get(path));if(loading.has(path))return loading.get(path);const job=(async()=>{let blob=await cacheGet(path);if(!blob){const st=isStudio(path);const r=await fetch(st?path:endpoint(path,true),st?{}:{headers:await photoHeaders()});if(!r.ok){let b;try{b=await r.json()}catch{}throw photoError(r.status,b)}blob=await r.blob();await cachePut(path,blob)}const u=URL.createObjectURL(blob);urlCache.set(path,u);return u})();loading.set(path,job);job.finally(()=>loading.delete(path));return job}
 function hydrate(root){root.querySelectorAll('img[data-path]').forEach(img=>{const p=img.dataset.path;if(urlCache.has(p)){img.src=urlCache.get(p);return}imgUrl(p).then(u=>{if(img.isConnected&&img.dataset.path===p)img.src=u}).catch(()=>{img.alt='Görsel açılamadı'})})}
 const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const imgTag=(p,thumb,alt)=>p?`<img data-path="${esc(thumb?p.thumb||p.path:p.path)}" src="${urlCache.get(thumb?p.thumb||p.path:p.path)||BLANK}" alt="${esc(alt||'')}" loading="lazy" decoding="async">`:'';
 async function compress(file,limit,target){const im=await new Promise((res,rej)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>{URL.revokeObjectURL(u);rej(Error('Bu fotoğraf açılamadı. JPEG veya PNG seç.'))};i.src=u});const r=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*r));c.height=Math.max(1,Math.round(im.naturalHeight*r));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);let q=.86,b;do{b=await new Promise((res,rej)=>c.toBlob(v=>v?res(v):rej(Error('Fotoğraf sıkıştırılamadı.')),'image/jpeg',q));q-=.08}while(b.size>target&&q>.55);return {blob:b,w:c.width,h:c.height}}
 async function putPhoto(path,blob){const r=await fetch(endpoint(path),{method:'POST',headers:{...await photoHeaders(),'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});if(!r.ok){let b;try{b=await r.json()}catch{b=await r.text().catch(()=>'')}throw photoError(r.status,b)}await cachePut(path,blob)}
-async function removePhotos(paths){if(!paths.length)return;try{await fetch(photoCfg.url+'/storage/v1/object/'+PHOTO_BUCKET,{method:'DELETE',headers:{...await photoHeaders(),'Content-Type':'application/json'},body:JSON.stringify({prefixes:paths})})}catch{}paths.forEach(p=>{cacheDel(p);const u=urlCache.get(p);if(u)URL.revokeObjectURL(u);urlCache.delete(p)})}
+async function removePhotos(paths){paths=paths.filter(p=>!isStudio(p));if(!paths.length)return;try{await fetch(photoCfg.url+'/storage/v1/object/'+PHOTO_BUCKET,{method:'DELETE',headers:{...await photoHeaders(),'Content-Type':'application/json'},body:JSON.stringify({prefixes:paths})})}catch{}paths.forEach(p=>{cacheDel(p);const u=urlCache.get(p);if(u)URL.revokeObjectURL(u);urlCache.delete(p)})}
 
 /* ================= Bulut (Firebase) ================= */
 const col=()=>db.collection(COLLECTION).doc(user.uid).collection('items');
@@ -366,7 +368,23 @@ async function save(d){const prev=docs.get(d.id);d.updated=Date.now();docs.set(d
 async function removeDoc(id){const prev=docs.get(id);docs.delete(id);render();try{await col().doc(id).delete();return true}catch(e){if(prev)docs.set(id,prev);render();toast(cloudError(e),true);return false}}
 function showRuleHelp(e){if(!(e&&(e.code==='permission-denied'||/permission/i.test(e.message||''))))return;$('cloudMsg').className='msg err';$('cloudMsg').innerHTML=`Firebase kuralları bu kataloğa izin vermiyor. Firebase Console → Firestore → Rules bölümüne şu bloğu ekle:<pre>match /${COLLECTION}/{uid}/{rest=**} {\n  allow read, write: if request.auth != null && request.auth.uid == uid;\n}</pre>`}
 async function seed(){if(seeding)return;seeding=true;try{const b=db.batch();let o=0;for(const [name,desc,items] of SEED){const cid=uid();const c={id:cid,kind:'category',name,desc,order:++o*10,cover:'',updated:Date.now()};docs.set(cid,c);b.set(col().doc(cid),c);let n=0;for(const [iname,idesc] of items){const id=uid(),it={id,kind:'item',cat:cid,name:iname,brand:'',code:'',desc:idesc,note:'',price:'',photos:[],order:++n*10,updated:Date.now()};docs.set(id,it);b.set(col().doc(id),it)}}render();await b.commit();toast('Katalog kartları hazırlandı. Düzenle modunda fotoğraf eklemeye başlayabilirsin.')}catch(e){toast(cloudError(e),true);showRuleHelp(e)}finally{seeding=false}}
-function subscribe(){if(unsub)unsub();docs.clear();loaded=false;render();unsub=col().onSnapshot({includeMetadataChanges:false},snap=>{docs=new Map();snap.forEach(d=>docs.set(d.id,{...d.data(),id:d.id}));loaded=true;if(!docs.size&&!snap.metadata.fromCache)seed();render()},e=>{loaded=true;render();toast(cloudError(e),true);showRuleHelp(e)})}
+/* Stüdyo kataloğu: foto/katalog.json içeriğini hesaba bir kez ekler. Mevcut kartlar adıyla eşleşir; fotoğrafı olan örneklere dokunulmaz. */
+const STUDIO_VER='studio_v1';let studioBusy=false;
+async function studioImport(){if(seeding||studioBusy||docs.has(STUDIO_VER))return;studioBusy=true;try{
+ const r=await fetch('foto/katalog.json',{cache:'no-store'});if(!r.ok)return;const list=await r.json();
+ const norm=s=>String(s||'').trim().toLocaleLowerCase('tr'),ops=[],byName=new Map(cats().map(c=>[norm(c.name),c]));
+ let co=Math.max(0,...cats().map(c=>c.order||0));
+ const ph=f=>({id:'st_'+f,path:'foto/'+f+'.jpg',thumb:'foto/'+f+'_k.jpg',w:1000,h:1000});
+ for(const e of list){let c=byName.get(norm(e.cat));
+  if(!c){c={id:uid(),kind:'category',name:e.cat,desc:e.catDesc||'',order:co+=10,cover:'',updated:Date.now()};byName.set(norm(e.cat),c);docs.set(c.id,c);ops.push(c)}
+  const its=itemsOf(c.id),ex=its.find(i=>norm(i.name)===norm(e.name));
+  if(ex){if((ex.photos||[]).length)continue;const u={...ex,photos:e.photos.map(ph),updated:Date.now()};if(!u.desc&&e.desc)u.desc=e.desc;if(!u.code&&e.code)u.code=e.code;if(!u.brand&&e.brand)u.brand=e.brand;docs.set(u.id,u);ops.push(u);continue}
+  const it={id:uid(),kind:'item',cat:c.id,name:e.name,brand:e.brand||'',code:e.code||'',desc:e.desc||'',note:'',price:'',photos:e.photos.map(ph),order:Math.max(0,...its.map(x=>x.order||0))+10,updated:Date.now()};docs.set(it.id,it);ops.push(it)}
+ const meta={id:STUDIO_VER,kind:'meta',updated:Date.now()};ops.push(meta);
+ for(let k=0;k<ops.length;k+=400){const b=db.batch();ops.slice(k,k+400).forEach(d=>b.set(col().doc(d.id),JSON.parse(JSON.stringify(d))));await b.commit()}
+ docs.set(meta.id,meta);render();toast('Stüdyo kataloğu eklendi ('+(ops.length-1)+' kayıt).')
+}catch(e){toast(cloudError(e),true)}finally{studioBusy=false}}
+function subscribe(){if(unsub)unsub();docs.clear();loaded=false;render();unsub=col().onSnapshot({includeMetadataChanges:false},snap=>{docs=new Map();snap.forEach(d=>docs.set(d.id,{...d.data(),id:d.id}));loaded=true;if(!docs.size&&!snap.metadata.fromCache)seed();else if(!snap.metadata.fromCache&&!docs.has(STUDIO_VER))studioImport();render()},e=>{loaded=true;render();toast(cloudError(e),true);showRuleHelp(e)})}
 function startCloud(){try{fb=firebase.apps.length?firebase.app():firebase.initializeApp(FB_CFG);auth=fb.auth();db=fb.firestore();try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}auth.onAuthStateChanged(u=>{user=u;paintAccount();if(u)subscribe();else{if(unsub)unsub();unsub=null;docs.clear();loaded=true;render()}})}catch(e){loaded=true;render();toast('Bulut başlatılamadı: '+e.message,true)}}
 window.catalogStart=startCloud;
 window.catalogSdkFail=()=>{loaded=true;render();toast('Bağlantı kurulamadı. İnterneti kontrol edip sayfayı yenile.',true)};
