@@ -371,7 +371,7 @@ async function seed(){if(seeding)return;seeding=true;try{const b=db.batch();let 
 /* Stüdyo kataloğu: foto/katalog.json içeriğini hesaba bir kez ekler. Mevcut kartlar adıyla eşleşir; fotoğrafı olan örneklere dokunulmaz. */
 const STUDIO_VER='studio_v1';let studioBusy=false;
 async function studioImport(){if(seeding||studioBusy||docs.has(STUDIO_VER))return;studioBusy=true;try{
- const r=await fetch('foto/katalog.json',{cache:'no-store'});if(!r.ok)return;const list=await r.json();
+ const r=await fetch('foto/katalog.json',{cache:'no-store'});if(!r.ok){toast('Stüdyo kataloğu alınamadı ('+r.status+').',true);return}const list=await r.json();
  const norm=s=>String(s||'').trim().toLocaleLowerCase('tr'),ops=[],byName=new Map(cats().map(c=>[norm(c.name),c]));
  let co=Math.max(0,...cats().map(c=>c.order||0));
  const ph=f=>({id:'st_'+f,path:'foto/'+f+'.jpg',thumb:'foto/'+f+'_k.jpg',w:1000,h:1000});
@@ -384,7 +384,7 @@ async function studioImport(){if(seeding||studioBusy||docs.has(STUDIO_VER))retur
  for(let k=0;k<ops.length;k+=400){const b=db.batch();ops.slice(k,k+400).forEach(d=>b.set(col().doc(d.id),JSON.parse(JSON.stringify(d))));await b.commit()}
  docs.set(meta.id,meta);render();toast('Stüdyo kataloğu eklendi ('+(ops.length-1)+' kayıt).')
 }catch(e){toast(cloudError(e),true)}finally{studioBusy=false}}
-function subscribe(){if(unsub)unsub();docs.clear();loaded=false;render();unsub=col().onSnapshot({includeMetadataChanges:false},snap=>{docs=new Map();snap.forEach(d=>docs.set(d.id,{...d.data(),id:d.id}));loaded=true;if(!docs.size&&!snap.metadata.fromCache)seed();else if(!snap.metadata.fromCache&&!docs.has(STUDIO_VER))studioImport();render()},e=>{loaded=true;render();toast(cloudError(e),true);showRuleHelp(e)})}
+function subscribe(){if(unsub)unsub();docs.clear();loaded=false;render();unsub=col().onSnapshot({includeMetadataChanges:false},snap=>{docs=new Map();snap.forEach(d=>docs.set(d.id,{...d.data(),id:d.id}));loaded=true;if(!docs.size&&!snap.metadata.fromCache)seed();else if(docs.size&&!docs.has(STUDIO_VER))studioImport();render()},e=>{loaded=true;render();toast(cloudError(e),true);showRuleHelp(e)})}
 function startCloud(){try{fb=firebase.apps.length?firebase.app():firebase.initializeApp(FB_CFG);auth=fb.auth();db=fb.firestore();try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}auth.onAuthStateChanged(u=>{user=u;paintAccount();if(u)subscribe();else{if(unsub)unsub();unsub=null;docs.clear();loaded=true;render()}})}catch(e){loaded=true;render();toast('Bulut başlatılamadı: '+e.message,true)}}
 window.catalogStart=startCloud;
 window.catalogSdkFail=()=>{loaded=true;render();toast('Bağlantı kurulamadı. İnterneti kontrol edip sayfayı yenile.',true)};
