@@ -331,6 +331,79 @@ td.empty b:before,div.empty b:before{content:"";display:block;width:38px;height:
  .viewtoggle{order:-1}
 }
 @media(forced-colors:active){.meter>span,.health-bar button{forced-color-adjust:none}}
+/* ===== Üst menü (profesyonel) ===== */
+.top.topbar-pro{height:70px;gap:18px;padding:0 30px;background:linear-gradient(180deg,#ffffffeb,#fbfdffe0);border-bottom:1px solid #e3eaf1;box-shadow:0 1px 0 #ffffff inset,0 6px 22px #1836530a}
+.top-left{display:flex;flex-direction:column;gap:3px;min-width:0}
+.topbar-pro .crumb{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#8696a6;letter-spacing:.2px;white-space:nowrap}
+.topbar-pro .crumb a{color:#8696a6;text-decoration:none}.topbar-pro .crumb a:hover{color:#287fc1}
+.topbar-pro .crumb .sep{color:#c3ced8}
+.topbar-pro .crumb b{color:#5d7186;font-weight:700}
+.top-title{display:flex;align-items:center;gap:9px;min-width:0}
+.top-ico{width:26px;height:26px;flex:0 0 26px;display:grid;place-items:center;border-radius:8px;background:linear-gradient(135deg,#1b4f7a,#2a7cc0);color:#fff;font-size:13px;box-shadow:0 3px 8px #1b4f7a33}
+.top-title strong{font-size:16.5px;font-weight:800;color:#12304c;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-date{font-size:11px;color:#8696a6;padding-left:10px;margin-left:2px;border-left:1px solid #e1e8ef;white-space:nowrap}
+.top-search{position:relative;flex:1 1 auto;max-width:420px;margin-left:auto}
+.top-search input{width:100%;height:40px;border:1px solid #e0e8ef;background:#f3f7fa;border-radius:11px;padding:0 64px 0 36px;color:var(--ink);outline:none;transition:border-color .15s,background .15s,box-shadow .15s}
+.top-search input::-webkit-search-cancel-button{display:none}
+.top-search input:focus{background:#fff;border-color:#8fb3d3;box-shadow:0 0 0 4px #2a7cc01a}
+.gs-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#8a9aab;font-size:15px;pointer-events:none}
+.gs-kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:1px solid #d9e2ea;background:#fff;color:#7d8fa1;border-radius:6px;font:700 10px/18px Manrope,sans-serif;padding:0 6px;box-shadow:0 1px 0 #d9e2ea}
+.gs-results{display:none;position:absolute;left:0;right:0;top:calc(100% + 8px);background:#fff;border:1px solid #dde6ee;border-radius:13px;box-shadow:0 18px 50px #0f25402e;padding:6px;max-height:min(420px,70vh);overflow:auto;z-index:30}
+.gs-results.open{display:block}
+.gs-group{font-size:9.5px;font-weight:800;letter-spacing:1px;color:#93a2b1;text-transform:uppercase;padding:8px 10px 4px}
+.gs-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:9px;color:var(--ink)}
+.gs-item:hover,.gs-item.active{background:#eef5fc}
+.gs-item .swatch{width:26px;height:26px;border-radius:7px}
+.gs-item b{display:block;font-size:12.5px;color:#173b5b}
+.gs-item small{display:block;font-size:10.5px;color:var(--muted)}
+.gs-item .gs-meta{margin-left:auto;text-align:right;white-space:nowrap;font-size:11px;font-weight:800;color:#41566b}
+.gs-lotico{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:#f0ebff;color:#6a4fb8;font-size:12px;font-weight:800}
+.gs-empty{padding:16px 10px;text-align:center;color:var(--muted);font-size:12px}
+.topbar-pro .topright{gap:10px;flex:0 0 auto}
+.top-iconbtn{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;border:1px solid #e0e8ef;background:#fff;color:#3a5a78;text-decoration:none;font-size:17px;transition:background .15s,border-color .15s,transform .15s}
+.top-iconbtn:hover{background:#eef5fc;border-color:#c5d8e9;transform:translateY(-1px)}
+.top-iconbtn.portal-back span:last-child{display:none}
+.gs-toggle{display:none}
+.sync-pill{display:inline-flex!important;align-items:center;gap:7px;height:30px;padding:0 11px!important;border-radius:99px!important;font-size:11px!important;font-weight:750!important;letter-spacing:0!important;text-transform:none;white-space:nowrap;border:1px solid transparent!important;background:#f3f6f9!important;color:#5d7186!important;max-width:none!important}
+.sync-pill i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 8px;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 20%,transparent)}
+.sync-pill.ok{background:#e9f7f0!important;color:#17784f!important;border-color:#c8ebd9!important}
+.sync-pill.ok i{animation:syncPulse 2.4s ease-in-out infinite}
+.sync-pill.warn{background:#fff6e6!important;color:#9a650f!important;border-color:#f3dfb6!important}
+.sync-pill.bad{background:#fff0ee!important;color:#b0423b!important;border-color:#f4cfca!important}
+@keyframes syncPulse{0%,100%{box-shadow:0 0 0 3px #17784f22}50%{box-shadow:0 0 0 6px #17784f00}}
+.top-entry{height:38px;display:inline-flex;align-items:center;gap:6px;border-radius:11px!important;padding:0 14px!important;font-size:12.5px}
+.top-divider{width:1px;height:28px;background:#e1e8ef}
+.acct-chip{display:flex;align-items:center;gap:9px;height:42px;padding:3px 10px 3px 3px;border:1px solid #e0e8ef;background:#fff;border-radius:13px;color:var(--ink);text-align:left;transition:background .15s,border-color .15s}
+.acct-chip:hover{background:#f5f9fc;border-color:#c5d8e9}
+.acct-chip .avatar{width:34px;height:34px;flex:0 0 34px;border-radius:10px;font-size:12px}
+.acct-text{display:flex;flex-direction:column;line-height:1.2;max-width:150px}
+.acct-text b{font-size:12px;color:#173b5b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-text small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-caret{font-size:10px;color:#8a9aab}
+@media(max-width:1180px){.top-date{display:none}.acct-text{display:none}.acct-caret{display:none}.acct-chip{padding:3px}.top-entry span:last-child{display:none}.top-entry{width:38px;padding:0!important;justify-content:center;font-size:16px}}
+@media(max-width:980px){.top.topbar-pro{padding:0 18px;gap:12px}.top-search{max-width:280px}.top-divider{display:none}}
+@media(max-width:680px){
+ .top.topbar-pro{height:60px;padding:0 12px;gap:8px}
+ .topbar-pro .crumb{display:none}
+ .top-title strong{font-size:15px}
+ .top-ico{width:24px;height:24px;flex-basis:24px;font-size:12px}
+ .top-search{display:none;position:absolute;left:10px;right:10px;top:calc(100% + 6px);max-width:none;margin:0}
+ .top.searching .top-search{display:block}
+ .top-search input{background:#fff;box-shadow:0 10px 30px #0f254025}
+ .gs-kbd{display:none}
+ .gs-toggle{display:grid}
+ .topbar-pro .topright{gap:6px}
+ .top-iconbtn{width:34px;height:34px;border-radius:10px;font-size:15px}
+ .topbar-pro .portal-back{width:34px!important;height:34px!important;flex:0 0 34px!important;padding:0!important}
+ .sync-pill{width:34px;height:34px;padding:0!important;justify-content:center;border-radius:10px!important}
+ .sync-pill span{display:none}
+ .top-entry{display:none!important}
+ .acct-chip{height:36px;padding:2px;border-radius:11px}
+ .acct-chip .avatar{width:30px;height:30px;flex-basis:30px;border-radius:9px;font-size:10.5px}
+}
+@media print{.top.topbar-pro{display:none}}
+#cloud-account[hidden]{display:none!important}
+
 
 </style>
 </head>
@@ -349,7 +422,7 @@ td.empty b:before,div.empty b:before{content:"";display:block;width:38px;height:
  <div class="side-foot">ACANLAR • STOK MODÜLÜ<br>Depo kontrol · V1.1<br><span class="kbd-hint">Kısayol: <kbd>/</kbd> ara · <kbd>Esc</kbd> kapat</span></div>
 </aside>
 <main class="main">
- <header class="top"><div class="crumb">Acanlar Portal <span style="color:#b6c1cc">/</span> <b id="crumb">Genel Bakış</b></div><div class="topright"><a class="btn portal-back" href="../" aria-label="Acanlar Portal ana sayfasına dön"><span aria-hidden="true">⌂</span><span>Portal</span></a><span class="mode" id="cloud-status">BULUT BAĞLANTISI KONTROL EDİLİYOR</span><button class="btn soft" id="cloud-account" onclick="stockAccountAction()">☁ Hesaba bağlan</button><span class="avatar" id="stock-avatar" title="Bağlı hesap yok">—</span></div></header>
+ <header class="top topbar-pro"><div class="top-left"><div class="crumb"><a href="../">Acanlar Portal</a><span class="sep">›</span><span>Plaka Stok</span><span class="sep">›</span><b id="crumb">Genel Bakış</b></div><div class="top-title"><span class="top-ico" id="top-ico" aria-hidden="true">▦</span><strong id="top-title">Genel Bakış</strong><span class="top-date" id="top-date"></span></div></div><div class="top-search" id="top-search"><span class="gs-ico" aria-hidden="true">⌕</span><input id="global-search" type="search" autocomplete="off" placeholder="Stok kartı, dekor veya LOT ara…" aria-label="Genel arama"><kbd class="gs-kbd">Ctrl K</kbd><div class="gs-results" id="gs-results" role="listbox"></div></div><div class="topright"><button type="button" class="top-iconbtn gs-toggle" id="gs-toggle" aria-label="Ara" onclick="toggleTopSearch()">⌕</button><a class="top-iconbtn portal-back" href="../" aria-label="Acanlar Portal ana sayfasına dön" title="Portal ana sayfası"><span aria-hidden="true">⌂</span><span>Portal</span></a><span class="mode sync-pill warn" id="cloud-status" title="Bulut bağlantısı kontrol ediliyor"><i></i><span>Kontrol ediliyor</span></span><button type="button" class="btn primary top-entry" onclick="openModal('entry')"><span aria-hidden="true">＋</span><span>Stok girişi</span></button><span class="top-divider" aria-hidden="true"></span><button type="button" class="acct-chip" id="acct-chip" onclick="stockAccountAction()" title="Atölye hesabı"><span class="avatar" id="stock-avatar">—</span><span class="acct-text"><b id="acct-name">Misafir</b><small id="acct-sub">Hesaba bağlan</small></span><span class="acct-caret" aria-hidden="true">▾</span></button><button class="btn soft" id="cloud-account" onclick="stockAccountAction()" hidden>☁ Hesaba bağlan</button></div></header>
  <div class="content">
   <section class="view active" id="view-dashboard">
    <div class="pagehead"><div><div class="eyebrow">DEPO KONTROL MERKEZİ</div><h1>Plaka Stok Yönetimi</h1><p class="sub">Malzemelerini, alış partilerini ve stok hareketlerini tek yerden yönet.</p></div><div class="actions"><button class="btn" onclick="openModal('issue')">− Stok Çıkışı</button><button class="btn primary" onclick="openModal('entry')">＋ Stok Girişi</button></div></div>
@@ -767,6 +840,36 @@ function renderStockGrid(arr){
 })();
 (function(){const base=renderExtras;renderExtras=function(){base();renderHealth();applyStockView()}})();
 renderAll();
+</script>
+<script>
+/* ===== Üst menü: başlık, tarih, durum, hesap ve genel arama ===== */
+const TOP_VIEWS={dashboard:['▦','Genel Bakış'],stock:['▤','Stok Kartları'],lots:['◫','LOT Yönetimi'],procurement:['▧','Tedarik İstek Formu'],movements:['↔','Stok Hareketleri'],reports:['▥','Raporlar']};
+(function(){const d=document.getElementById('top-date');if(d)d.textContent=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'})})();
+(function(){const base=showView;showView=function(v){base(v);const t=TOP_VIEWS[v]||TOP_VIEWS.dashboard;const i=document.getElementById('top-ico'),n=document.getElementById('top-title');if(i)i.textContent=t[0];if(n)n.textContent=t[1];closeGlobalSearch()}})();
+(function(){const base=stockSetStatus;stockSetStatus=function(message,bad){base(message,bad);const el=document.getElementById('cloud-status');if(el){const ok=!bad&&/Firebase bağlı|eşitlendi/.test(message);const state=bad?'bad':ok?'ok':'warn';el.className='mode sync-pill '+state;el.removeAttribute('style');const short=ok?'Bulut senkron':state==='warn'?'Eşitleniyor':(stockUser?'Bağlantı sorunu':(/Önizleme/.test(message)?'Önizleme':'Yerel mod'));el.innerHTML='<i></i><span>'+short+'</span>';el.title=message}
+ const mail=stockUser&&stockUser.email||'',nm=document.getElementById('acct-name'),sb=document.getElementById('acct-sub'),chip=document.getElementById('acct-chip');
+ if(nm)nm.textContent=mail?mail.split('@')[0].replace(/[._-]+/g,' ').replace(/\b\p{L}/gu,x=>x.toLocaleUpperCase('tr')):'Misafir';
+ if(sb)sb.textContent=mail?mail:'Hesaba bağlan';if(chip)chip.title=mail?'Bağlı: '+mail+' · çıkış için tıkla':'Atölye hesabına bağlan'}})();
+let gsIndex=-1;
+function globalSearchItems(q){q=q.trim().toLocaleLowerCase('tr');if(!q)return {cards:[],lots:[]};
+ const cards=db.cards.filter(c=>[c.type,c.brand,c.decor,c.size,c.thickness].join(' ').toLocaleLowerCase('tr').includes(q)).slice(0,6);
+ const lots=db.lots.filter(l=>{const c=db.cards.find(x=>x.id===l.cardId)||{};return [l.id,c.decor].join(' ').toLocaleLowerCase('tr').includes(q)&&String(l.id).toLocaleLowerCase('tr').includes(q.split(' ')[0])||String(l.id).toLocaleLowerCase('tr').includes(q)}).slice(0,4);
+ return {cards,lots}}
+function renderGlobalSearch(){const box=document.getElementById('gs-results'),q=val('global-search');if(!box)return;if(!q.trim()){box.classList.remove('open');box.innerHTML='';return}
+ const r=globalSearchItems(q);gsIndex=-1;
+ let h='';if(r.cards.length)h+='<div class="gs-group">Stok kartları</div>'+r.cards.map(c=>'<button type="button" class="gs-item" onclick="globalSearchOpen(\'card\',\''+esc(c.id)+'\')"><span class="swatch" style="background:'+esc(c.color||'#e8e8e8')+'"></span><span><b>'+esc(cardName(c))+'</b><small>'+esc(c.brand||'')+' · '+esc(c.thickness||'')+' mm · '+esc(c.size||'')+'</small></span><span class="gs-meta">'+fmt(total(c))+' plaka</span></button>').join('');
+ if(r.lots.length)h+='<div class="gs-group">LOT kayıtları</div>'+r.lots.map(l=>{const c=db.cards.find(x=>x.id===l.cardId)||{};return '<button type="button" class="gs-item" onclick="globalSearchOpen(\'lot\',\''+esc(l.id)+'\')"><span class="gs-lotico">L</span><span><b>'+esc(l.id)+'</b><small>'+esc(cardName(c))+' · '+dateTR(l.date)+'</small></span><span class="gs-meta">'+fmt(l.remaining)+' / '+fmt(l.quantity)+'</span></button>'}).join('');
+ box.innerHTML=h||'<div class="gs-empty">“'+esc(q)+'” için sonuç yok.</div>';box.classList.add('open')}
+function globalSearchOpen(kind,id){closeGlobalSearch();if(kind==='card')cardActions(id);else{showView('lots');const s=document.getElementById('lot-search');if(s){s.value=id;renderLots()}}}
+function closeGlobalSearch(){const box=document.getElementById('gs-results'),i=document.getElementById('global-search');if(box)box.classList.remove('open');if(i)i.value='';document.querySelector('.top')?.classList.remove('searching')}
+function toggleTopSearch(){const t=document.querySelector('.top');t.classList.toggle('searching');if(t.classList.contains('searching'))document.getElementById('global-search')?.focus()}
+(function(){const i=document.getElementById('global-search');if(!i)return;
+ i.addEventListener('input',renderGlobalSearch);
+ i.addEventListener('keydown',e=>{const items=[...document.querySelectorAll('#gs-results .gs-item')];if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!items.length)return;gsIndex=(gsIndex+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items.forEach((x,k)=>x.classList.toggle('active',k===gsIndex));items[gsIndex].scrollIntoView({block:'nearest'})}else if(e.key==='Enter'){e.preventDefault();(items[gsIndex]||items[0])?.click()}else if(e.key==='Escape'){e.stopPropagation();closeGlobalSearch();i.blur()}});
+ document.addEventListener('click',e=>{if(!e.target.closest('#top-search')&&!e.target.closest('#gs-toggle')){document.getElementById('gs-results')?.classList.remove('open');document.querySelector('.top')?.classList.remove('searching')}});
+ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();const t=document.querySelector('.top');if(getComputedStyle(document.getElementById('top-search')).display==='none')t.classList.add('searching');i.focus();i.select()}});
+})();
+stockSetStatus(document.getElementById('cloud-status')?.title||'Bulut bağlantısı kontrol ediliyor',false);
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer onerror="stockSetStatus('Firebase SDK yüklenemedi. İnternet bağlantısını kontrol et.',true)"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
