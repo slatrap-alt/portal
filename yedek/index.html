@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0f0e">
+<title>GitHub Yedekleme</title>
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<style>
+:root{--bg:#0a0f0e;--card:#121a18;--card2:#0d1312;--ink:#eef1ea;--muted:#8d998f;--line:rgba(255,255,255,.08);--gold:#d9b06a;--gold2:#f2d9a4;--ok:#7fd08a;--warn:#e6c35c;--err:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Manrope,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;line-height:1.45}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 18px 60px}
+h1{margin:0;color:var(--gold);font-size:28px}
+.alt{color:var(--muted);margin:4px 0 22px}
+.kart{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.kart h2{margin:0 0 8px;font-size:17px;color:var(--gold2)}
+.kart p{margin:6px 0;color:var(--muted);font-size:14px}
+.satir{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input[type=text],input[type=password]{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit;min-width:210px}
+.kutu{flex-direction:row;align-items:center;gap:6px}
+button,.dugme{background:var(--gold);color:#16120a;border:0;border-radius:9px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+button.ikincil,.dugme.ikincil{background:transparent;color:var(--gold2);border:1px solid var(--gold)}
+button:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{color:var(--muted);font-weight:600}
+td .acik{color:var(--muted);font-size:12.5px}
+.etiket{font-size:11px;background:#3a2a10;color:var(--gold2);padding:2px 6px;border-radius:6px;margin-left:6px}
+a{color:var(--gold2)}
+#durum{min-height:22px;color:var(--muted);font-size:14px;margin:8px 0}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.err{color:var(--err)}
+.ara{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+code{background:var(--card2);padding:1px 5px;border-radius:5px}
+@media(max-width:640px){.gizle-mobil{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>GitHub Yedekleme</h1>
+  <div class="alt">Tüm depolarınızı ZIP olarak bilgisayarınıza indirin.</div>
+
+  <div class="kart">
+    <h2>1. Windows için tek tıkla yedek (önerilen)</h2>
+    <p>Bu dosyayı indirip <b>Masaüstüne</b> koyun ve çift tıklayın. Tüm depolar <code>Masaüstü\GitHub-Yedek\&lt;depo&gt;</code> klasörlerine indirilir; tekrar çalıştırınca güncellenir. Bitince bir HTML yedek raporu açılır.</p>
+    <p><a class="dugme" href="yedekle.bat" download="yedekle.bat">yedekle.bat dosyasını indir</a></p>
+    <p>Windows "bilinmeyen uygulama" uyarısı verirse <i>Ek bilgi → Yine de çalıştır</i> deyin.</p>
+  </div>
+
+  <div class="kart">
+    <h2>2. Tarayıcıdan ZIP indirme</h2>
+    <div class="satir">
+      <label>GitHub kullanıcı adı<input type="text" id="kullanici" value="slatrap-alt" autocomplete="off"></label>
+      <label>Anahtar (isteğe bağlı, gizli depolar için)<input type="password" id="token" placeholder="ghp_..." autocomplete="off"></label>
+      <label class="kutu"><input type="checkbox" id="hatirla"> Bu tarayıcıda hatırla</label>
+      <button id="listele">Depoları listele</button>
+    </div>
+    <p>Anahtar olmadan yalnızca herkese açık depolar görünür. Anahtar yalnızca bu sayfadan GitHub'a gönderilir, başka yere gitmez.</p>
+    <div id="durum"></div>
+    <div id="liste" hidden>
+      <div class="ara">
+        <b id="sayac"></b>
+        <span>
+          <button id="tumu">Tümünü indir</button>
+        </span>
+      </div>
+      <table>
+        <thead><tr><th>Depo</th><th class="gizle-mobil">Son değişiklik</th><th class="gizle-mobil">Boyut</th><th></th></tr></thead>
+        <tbody id="govde"></tbody>
+      </table>
+      <p>"Tümünü indir" dosyaları sırayla indirir. Tarayıcı "birden fazla dosya indirmeye izin ver" diye sorarsa <b>İzin ver</b> deyin.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var depolar = [];
+
+  var kayitli = localStorage.getItem('ghYedekToken');
+  if (kayitli) { $('token').value = kayitli; $('hatirla').checked = true; }
+  var kayitliKullanici = localStorage.getItem('ghYedekKullanici');
+  if (kayitliKullanici) $('kullanici').value = kayitliKullanici;
+
+  function durum(metin, sinif) { var d = $('durum'); d.textContent = metin; d.className = sinif || ''; }
+  function kac(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function boyut(kb) { return kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB'; }
+  function tarih(s) { return s ? new Date(s).toLocaleString('tr-TR', {dateStyle:'medium', timeStyle:'short'}) : ''; }
+  function basliklar() {
+    var h = { 'Accept': 'application/vnd.github+json' };
+    var t = $('token').value.trim();
+    if (t) h['Authorization'] = 'Bearer ' + t;
+    return h;
+  }
+
+  async function listele() {
+    var kullanici = $('kullanici').value.trim();
+    var token = $('token').value.trim();
+    if (!kullanici) { durum('Kullanıcı adı girin.', 'warn'); return; }
+    localStorage.setItem('ghYedekKullanici', kullanici);
+    if ($('hatirla').checked && token) localStorage.setItem('ghYedekToken', token);
+    else localStorage.removeItem('ghYedekToken');
+
+    $('listele').disabled = true;
+    durum('Depolar alınıyor...');
+    depolar = [];
+    try {
+      for (var sayfa = 1; ; sayfa++) {
+        var url = token
+          ? 'https://api.github.com/user/repos?per_page=100&affiliation=owner&sort=full_name&page=' + sayfa
+          : 'https://api.github.com/users/' + encodeURIComponent(kullanici) + '/repos?per_page=100&type=owner&sort=full_name&page=' + sayfa;
+        var r = await fetch(url, { headers: basliklar() });
+        if (!r.ok) {
+          if (r.status === 401) throw new Error('Anahtar geçersiz.');
+          if (r.status === 404) throw new Error('Kullanıcı bulunamadı.');
+          if (r.status === 403) throw new Error('GitHub istek sınırı doldu. Biraz sonra tekrar deneyin ya da anahtar girin.');
+          throw new Error('GitHub yanıtı: ' + r.status);
+        }
+        var parca = await r.json();
+        depolar = depolar.concat(parca);
+        if (parca.length < 100) break;
+      }
+      if (token) depolar = depolar.filter(function (d) { return d.owner.login.toLowerCase() === kullanici.toLowerCase(); });
+      depolar.sort(function (a, b) { return a.name.localeCompare(b.name, 'tr'); });
+      ciz();
+      durum(depolar.length + ' depo bulundu.', 'ok');
+    } catch (e) {
+      durum('Hata: ' + e.message, 'err');
+    } finally {
+      $('listele').disabled = false;
+    }
+  }
+
+  function ciz() {
+    $('sayac').textContent = depolar.length + ' depo';
+    $('govde').innerHTML = depolar.map(function (d, i) {
+      return '<tr><td><a href="' + kac(d.html_url) + '" target="_blank" rel="noopener"><b>' + kac(d.name) + '</b></a>' +
+        (d.private ? '<span class="etiket">gizli</span>' : '') +
+        (d.description ? '<div class="acik">' + kac(d.description) + '</div>' : '') +
+        '</td><td class="gizle-mobil">' + kac(tarih(d.pushed_at)) + '</td><td class="gizle-mobil">' + kac(boyut(d.size || 0)) +
+        '</td><td><button class="ikincil" data-i="' + i + '">ZIP indir</button> <span id="d' + i + '"></span></td></tr>';
+    }).join('');
+    $('liste').hidden = depolar.length === 0;
+  }
+
+  function linkleIndir(href, ad) {
+    var a = document.createElement('a');
+    a.href = href; a.download = ad; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // Herkese açık depo: GitHub'ın ZIP bağlantısı doğrudan indirilir.
+  // Gizli depo: anahtarla API üzerinden alınır.
+  async function indir(i) {
+    var d = depolar[i];
+    var isaret = $('d' + i);
+    var ad = d.name + '-' + d.default_branch + '.zip';
+    if (!d.private) {
+      linkleIndir('https://github.com/' + d.full_name + '/archive/refs/heads/' + encodeURIComponent(d.default_branch) + '.zip', ad);
+      isaret.textContent = '✓'; isaret.className = 'ok';
+      return;
+    }
+    isaret.textContent = '...'; isaret.className = '';
+    try {
+      var r = await fetch('https://api.github.com/repos/' + d.full_name + '/zipball', { headers: basliklar() });
+      if (!r.ok) throw new Error(r.status);
+      var blob = await r.blob();
+      var url = URL.createObjectURL(blob);
+      linkleIndir(url, ad);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      isaret.textContent = '✓'; isaret.className = 'ok';
+    } catch (e) {
+      isaret.textContent = 'tarayıcıdan indirilemedi, yedekle.bat kullanın'; isaret.className = 'err';
+    }
+  }
+
+  async function tumunuIndir() {
+    $('tumu').disabled = true;
+    for (var i = 0; i < depolar.length; i++) {
+      durum((i + 1) + ' / ' + depolar.length + ': ' + depolar[i].name + ' indiriliyor...');
+      await indir(i);
+      await new Promise(function (ok) { setTimeout(ok, 1200); });
+    }
+    durum('Tüm indirmeler başlatıldı. İndirilenler klasörünüzü kontrol edin.', 'ok');
+    $('tumu').disabled = false;
+  }
+
+  $('listele').addEventListener('click', listele);
+  $('tumu').addEventListener('click', tumunuIndir);
+  $('govde').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-i]');
+    if (b) indir(+b.getAttribute('data-i'));
+  });
+  ['kullanici', 'token'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') listele(); });
+  });
+  listele();
+})();
+</script>
+</body>
+</html>
