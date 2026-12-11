@@ -326,7 +326,7 @@ table.kesim tfoot td{background:#cfd4dc;border-top:2px solid var(--navy)}
 #kprev .kp-bar button.main{background:#c8202c;border-color:#c8202c}
 #kprev .kp-bar button.wa{background:#1fa855;border-color:#1fa855}
 #kprev .kp-bar button:disabled{opacity:.6;cursor:wait}
-#kprev .kp-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:22px 10px 40px}
+#kprev .kp-scroll{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:22px 10px 40px}
 #kprev .kp-page{width:794px;margin:0 auto;background:#fff;padding:34px 38px 40px;box-shadow:0 6px 30px rgba(0,0,0,.45);border-radius:2px}
 @media print{
   body.kprint > *:not(#kprev){display:none !important}
@@ -724,7 +724,7 @@ table.kesim tfoot td{background:#cfd4dc;border-top:2px solid var(--navy)}
     return libP;
   }
   // Kitaplığı önceden yükle; kullanıcı dokunuşu PDF hazırlanırken kaybolmasın.
-  setTimeout(function(){ loadLib().catch(function(){}); }, 700);
+  setTimeout(function(){ getPdfFrame().catch(function(){}); }, 700);
 
   function toast(msg,ms){
     var t=$('#toast'); t.textContent=msg; t.style.display='block';
@@ -826,13 +826,11 @@ table.kesim tfoot td{background:#cfd4dc;border-top:2px solid var(--navy)}
     sh.style.display = (kind === 'supplier' || isMobileLayout()) ? '' : 'none';
     sh.textContent = preparedFiles[kind] ? 'Paylaş (hazır)' : 'Paylaş';
     $('#kprev').classList.add('open');
-    document.documentElement.style.overflow = 'hidden';
     $('#kprev .kp-scroll').scrollTop = 0;
     fitPreview();
   }
   function closePreview(){
     $('#kprev').classList.remove('open');
-    document.documentElement.style.overflow = '';
     document.body.classList.remove('kprint');
   }
   window.addEventListener('resize', function(){ if($('#kprev').classList.contains('open')) fitPreview(); });
@@ -879,9 +877,36 @@ table.kesim tfoot td{background:#cfd4dc;border-top:2px solid var(--navy)}
     }).catch(function(){});
   });
 
+  /* PDF, ana sayfadan bağımsız gizli bir çerçevede çizilir. Ana sayfanın kaydırma
+     konumu ve açık pencereler (önizleme vb.) çizimi kaydırıp boş sayfa üretemez. */
+  var pdfFrameP = null;
+  function getPdfFrame(){
+    if(pdfFrameP) return pdfFrameP;
+    pdfFrameP = new Promise(function(res, rej){
+      var f = document.createElement('iframe');
+      f.setAttribute('aria-hidden','true'); f.tabIndex = -1;
+      f.style.cssText = 'position:fixed;left:-20000px;top:0;width:820px;height:1400px;border:0;pointer-events:none';
+      document.body.appendChild(f);
+      var css = Array.prototype.map.call(document.querySelectorAll('style'), function(st){ return st.textContent; }).join('\n');
+      var d = f.contentDocument;
+      d.open();
+      d.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>'+css.replace(/<\/style/gi,'<\\/style')+
+        '</style><style>html,body{margin:0!important;padding:0!important;background:#fff!important;overflow:visible!important}</style></head><body></body></html>');
+      d.close();
+      var sc = d.createElement('script'); sc.src = LIB_URL;
+      sc.onload = function(){ res(f); };
+      sc.onerror = function(){ pdfFrameP = null; f.remove(); rej(new Error('PDF aracı yüklenemedi')); };
+      d.head.appendChild(sc);
+    });
+    return pdfFrameP;
+  }
+
   function makePdf(kind){
-    return loadLib().then(function(){
-      var el = buildDoc(kind);
+    return getPdfFrame().then(function(frame){
+      var w = frame.contentWindow, d = frame.contentDocument;
+      d.body.innerHTML = '';
+      var el = d.importNode(buildDoc(kind), true);
+      d.body.appendChild(el);
       var imgs = Array.prototype.slice.call(el.querySelectorAll('img')).map(function(im){
         return new Promise(function(resolve){
           if(im.complete && im.naturalWidth) resolve();
@@ -902,17 +927,17 @@ table.kesim tfoot td{background:#cfd4dc;border-top:2px solid var(--navy)}
             jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
             pagebreak:{mode:['css','legacy'],avoid:['tr']}
           };
-          var de = document.documentElement, oldOv = de.style.overflow, sx = window.scrollX, sy = window.scrollY;
-          de.style.overflow = ''; window.scrollTo(0,0);
-          var restore = function(){ de.style.overflow = oldOv; window.scrollTo(sx,sy); };
-          return html2pdf().set(opts).from(el).toPdf().get('pdf').then(function(pdf){ restore();
+          // Ayarlar çerçevenin kendi nesnesi olmalı; yoksa kütüphane dizileri tanımıyor (Invalid margin array).
+          opts = w.JSON.parse(JSON.stringify(opts));
+          return w.html2pdf().set(opts).from(el).toPdf().get('pdf').then(function(pdf){
             var n=pdf.internal.getNumberOfPages();
             for(var i=1;i<=n;i++){
               pdf.setPage(i); pdf.setFontSize(9); pdf.setTextColor(107,118,134);
               pdf.text('Sayfa '+i+' / '+n,105,290,{align:'center'});
             }
-            return {blob:pdf.output('blob'),pages:n};
-          }, function(err){ restore(); throw err; });
+            // Blob ana pencerede oluşturulur; paylaşım/indirme farklı çerçeveden gelen nesneye takılmasın.
+            return {blob:new Blob([pdf.output('arraybuffer')],{type:'application/pdf'}),pages:n};
+          });
         }
         return renderAt(scale,0.92).then(function(result){
           // Tek sayfalık çıktı 2 MB'ı aşarsa netliği koruyacak hafif bir ikinci sıkıştırma uygula.
@@ -921,7 +946,8 @@ table.kesim tfoot td{background:#cfd4dc;border-top:2px solid var(--navy)}
           }
           return result.blob;
         });
-      });
+      }).then(function(blob){ d.body.innerHTML = ''; return blob; },
+              function(err){ d.body.innerHTML = ''; throw err; });
     });
   }
 
