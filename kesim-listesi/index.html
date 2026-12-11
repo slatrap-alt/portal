@@ -760,8 +760,7 @@ table.kesim tfoot td{background:#cfd4dc;border-top:2px solid var(--navy)}
     if(!sup && S.musteri) meta.push(['Müşteri / Cari', S.musteri]);
     if(!sup && S.proje) meta.push(['Proje / Mekan', S.proje]);
     if(S.siparis) meta.push(['Sipariş No', S.siparis]);
-    meta.push(['Ölçü birimi', S.birim === 'mm' ? 'Milimetre (mm)' : 'Santimetre (cm)']);
-    h += '<div class="d-meta">'+meta.map(function(m){ return '<div><label>'+m[0]+'</label><span>'+esc(m[1])+'</span></div>'; }).join('')+'</div>';
+    if(meta.length) h += '<div class="d-meta">'+meta.map(function(m){ return '<div><label>'+m[0]+'</label><span>'+esc(m[1])+'</span></div>'; }).join('')+'</div>';
 
     var G = {adet:0, m2:0, pvc:0}, sum = '', secNo = 0;
     S.bloklar.forEach(function(bl, bi){
