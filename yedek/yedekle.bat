@@ -12,7 +12,7 @@ exit /b
 #PS-BASLA
 # ---------------- AYARLAR ----------------
 $Kullanici  = 'slatrap-alt'           # GitHub kullanıcı adı
-$KlasorAdi  = 'GitHub-Yedek'          # Masaüstünde oluşturulacak klasör
+$KlasorAdi  = 'GitHub-Yedek'          # Bu .bat dosyasının yanında oluşturulacak klasör
 # Gizli depolar için (isteğe bağlı): .bat dosyasının yanına token.txt koyun
 # ya da GITHUB_TOKEN ortam değişkenini ayarlayın. GitHub CLI (gh) giriş yapılmışsa
 # onun anahtarı da otomatik kullanılır.
@@ -32,14 +32,15 @@ Yaz '     GitHub Yedekleme Aracı' 'Yellow'
 Yaz '  ===============================================' 'DarkYellow'
 Yaz ''
 
-$Masaustu = [Environment]::GetFolderPath('Desktop')
-$Hedef = Join-Path $Masaustu $KlasorAdi
+# Yedek, .bat dosyası hangi klasördeyse onun içine alınır
+# (Masaüstündeyse Masaüstü\GitHub-Yedek, CLOUDE klasöründeyse CLOUDE\GitHub-Yedek)
+$batKlasor = Split-Path -Parent $env:YEDEK_BAT
+$Hedef = Join-Path $batKlasor $KlasorAdi
 if (-not (Test-Path $Hedef)) { New-Item -ItemType Directory -Path $Hedef | Out-Null }
 Yaz "  Hedef klasör : $Hedef"
 
 # --- Anahtar (token) bul ---
 $Token = $null
-$batKlasor = Split-Path -Parent $env:YEDEK_BAT
 $tokenDosya = Join-Path $batKlasor 'token.txt'
 if (Test-Path $tokenDosya) { $Token = (Get-Content $tokenDosya -Raw).Trim() }
 elseif ($env:GITHUB_TOKEN) { $Token = $env:GITHUB_TOKEN.Trim() }
