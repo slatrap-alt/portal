@@ -4,7 +4,7 @@
    - Yazı tipleri: kayıttan.
    - Firebase ve diğer sitelere hiç dokunmaz; bulut verisi her zaman canlı gelir.
    Yeni sürüm yayınlarken VERSION'u artırmak yeterli. */
-var VERSION = 'v5';
+var VERSION = 'v6';
 var CACHE = 'acanlar-portal-' + VERSION;
 var FONT_CACHE = 'acanlar-fonts-v1';
 

@@ -291,7 +291,7 @@ kbd{font:600 10.5px/1 "JetBrains Mono",ui-monospace,monospace;padding:5px 7px;bo
   .bento{grid-template-columns:repeat(3,minmax(0,1fr))}
   .feat{grid-column:1/-1;grid-row:auto}
   .feat .viz{min-height:120px}
-  .wide{grid-column:auto}
+  .wide{grid-column:span 2}
   .note{grid-column:1/-1}
 }
 @media (max-width:860px){
@@ -912,7 +912,7 @@ $('tlForm').onsubmit=function(e){
    ========================================================= */
 var APPS=[
   {id:'yonetim',  name:'Yönetici Merkezi',              desc:'Stok, teklifler ve işletme özeti',            tag:'Yönetim', url:'https://slatrap-alt.github.io/portal/yonetim/',      c:'#8fb174',c2:'#3d6140',size:'feat',kw:'panel dashboard özet rapor stok teklif işletme',chips:['Stok','Teklifler','İşletme özeti']},
-  {id:'kesim',    name:'İş Listesi / Müşteri Dosyaları', desc:'Müşteriler ve devam eden işler',              tag:'Müşteri', url:'https://slatrap-alt.github.io/kesim/',               c:'#e8ad62',c2:'#9a5d27',kw:'müşteri dosya iş sipariş proje'},
+  {id:'kesim',    name:'İş Listesi / Müşteri Dosyaları', desc:'Müşteriler ve devam eden işler',              tag:'Müşteri', url:'https://slatrap-alt.github.io/kesim/',               c:'#e8ad62',c2:'#9a5d27',size:'wide',kw:'müşteri dosya iş sipariş proje'},
   {id:'fiyat',    name:'Fiyat Hesaplama',               desc:'Malzeme ve üretim maliyetleri',               tag:'Maliyet', url:'https://slatrap-alt.github.io/acanlar/',             c:'#ec8d68',c2:'#a2472f',kw:'fiyat maliyet hesap hesaplama'},
   {id:'teklif',   name:'Manuel Teklif',                 desc:'Müşteriye özel teklif ve çıktı',              tag:'Satış',   url:'https://slatrap-alt.github.io/acanlar-teklif/?v=1.6-green',c:'#5fb7bb',c2:'#2a6773',kw:'teklif pdf çıktı satış'},
   {id:'kesimopt', name:'Kesim Optimizasyonu',           desc:'Panel yerleşimi ve kesim planı',              tag:'Üretim',  url:'https://slatrap-alt.github.io/610/',                 c:'#ab97d6',c2:'#61498e',kw:'optimizasyon panel yerleşim plan nesting'},
@@ -920,9 +920,9 @@ var APPS=[
   {id:'cnc',      name:'CNC CAM / CAD',                 desc:'CNC üretim hazırlığı',                        tag:'Üretim',  url:'https://slatrap-alt.github.io/cnc/',                 c:'#f0845a',c2:'#a83f22',kw:'cnc cam cad gcode freze'},
   {id:'plaka',    name:'Plaka Stok Yönetimi',           desc:'Plaka, LOT ve tedarik takibi',                tag:'Stok',    url:'https://slatrap-alt.github.io/portal/plaka-stok/',   c:'#a7bc66',c2:'#56692d',kw:'plaka stok lot tedarik mdf sunta'},
   {id:'cari',     name:'Tedarikçi Cari Yönetim',        desc:'Tedarikçi borçları, ödemeler ve cari ekstreler',tag:'Finans',url:'https://slatrap-alt.github.io/hesaplama/',          c:'#e4bd72',c2:'#97702c',kw:'cari tedarikçi borç ödeme ekstre finans'},
-  {id:'kesimlist',name:'Kesim Listesi',                 desc:'Kesim listeleri ve üretim sırası',            tag:'Üretim',  url:'https://slatrap-alt.github.io/portal/kesim-listesi/',c:'#e3788f',c2:'#9b3856',size:'wide',kw:'kesim liste üretim sıra parça'},
-  {id:'kapak',    name:'Kapak Kesim Şeması',            desc:'Boy, en ve çizgi yönü belli kapak çizimi',    tag:'Üretim',  url:'https://slatrap-alt.github.io/portal/kapak-kesim/',  c:'#d8a77b',c2:'#85502e',size:'wide',kw:'kapak kesim şema boy en çizgi yönü malzemeci ölçü pdf'},
-  {id:'atolyenot',name:'Atölye Notları ve Alışveriş',  desc:'Tamir atölyesi iş notları ve alışveriş listesi',tag:'Atölye',url:'https://slatrap-alt.github.io/portal/atolye-notlari/',c:'#f08a4b',c2:'#a1481a',size:'wide',kw:'atölye not alışveriş liste muhammet tamir bakım klasör'},
+  {id:'kesimlist',name:'Kesim Listesi',                 desc:'Kesim listeleri ve üretim sırası',            tag:'Üretim',  url:'https://slatrap-alt.github.io/portal/kesim-listesi/',c:'#e3788f',c2:'#9b3856',kw:'kesim liste üretim sıra parça'},
+  {id:'kapak',    name:'Kapak Kesim Şeması',            desc:'Boy, en ve çizgi yönü belli kapak çizimi',    tag:'Üretim',  url:'https://slatrap-alt.github.io/portal/kapak-kesim/',  c:'#d8a77b',c2:'#85502e',kw:'kapak kesim şema boy en çizgi yönü malzemeci ölçü pdf'},
+  {id:'atolyenot',name:'Atölye Notları ve Alışveriş',  desc:'Tamir atölyesi iş notları ve alışveriş listesi',tag:'Atölye',url:'https://slatrap-alt.github.io/portal/atolye-notlari/',c:'#f08a4b',c2:'#a1481a',kw:'atölye not alışveriş liste muhammet tamir bakım klasör'},
 ];
 
 /* Mesai saatleri (dakika) */
@@ -1005,7 +1005,7 @@ APPS.forEach(function(a,i){
     extra='<div class="viz" aria-hidden="true"><div class="bars">'+BARS.map(function(h,j){return '<span style="--h:'+h+'%;--j:'+j+'"></span>'}).join('')+'</div>'+
       '<svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none"><path pathLength="1" vector-effect="non-scaling-stroke" d="M'+pts+'"/></svg></div>';
   }
-  if(a.id==='kesimlist'){
+  if(a.id==='kesimlist'&&a.size==='wide'){
     var seg=[[3,38],[2,55],[4,30],[1.4,70],[2.6,45],[3.2,60],[1.8,35],[2.2,50]];
     extra='<div class="strip" aria-hidden="true">'+seg.map(function(s,j){return '<span style="--w:'+s[0]+';--o:'+s[1]+'%;--j:'+j+'"></span>'}).join('')+'</div>';
   }
