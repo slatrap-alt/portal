@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15181e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Atölye Notları">
+<title>Atölye Notları ve Alışveriş Listesi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6b1a'/%3E%3Cpath d='M9 9h14M9 16h6M9 23h6M18 20l2.5 2.5L25 17' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+[hidden]{display:none!important}
+:root{
+  --bg:#eef0f3;--surface:#fff;--sunk:#f5f6f8;--ink:#15181e;--ink2:#3d434e;--muted:#666d7a;
+  --line:#dfe2e8;--bar:#15181e;--bar-ink:#f2f3f5;--bar-muted:#9aa1ad;
+  --accent:#ff6b1a;--accent-ink:#b84300;--accent-soft:#fff0e6;--btn:#c94a00;
+  --ok:#1c7f48;--bad:#b3261e;
+  --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#101216;--surface:#1a1d23;--sunk:#14171c;--ink:#eceef1;--ink2:#c5cad2;--muted:#989fab;
+  --line:#2c3038;--bar:#0b0d10;--accent-ink:#ff9a5e;--accent-soft:#33200f;
+  --ok:#5cc98a;--bad:#ff8a80;color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.5 var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.main{background:var(--btn);border-color:var(--btn);color:#fff}
+.btn.main:hover{filter:brightness(1.08)}
+.btn.red{color:var(--bad)}
+.btn:disabled{opacity:.55;cursor:default}
+.ib{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;border-radius:10px;color:var(--muted);flex:none;padding:0}
+.ib:hover{background:var(--sunk);color:var(--ink)}
+input[type=text],input[type=search],input[type=email],input[type=password],textarea,select{width:100%;min-height:46px;padding:10px 13px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:16px;outline:none}
+textarea{resize:vertical;line-height:1.5}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+::placeholder{color:var(--muted);opacity:.85}
+
+/* giriş */
+.login{min-height:100%;display:grid;place-items:center;padding:20px}
+.login form{width:100%;max-width:390px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 24px;display:grid;gap:14px}
+.login h1{font-size:23px;line-height:1.25;letter-spacing:-.015em}
+.login p{color:var(--muted)}
+.login label{display:grid;gap:6px;font-weight:600;font-size:14px}
+.err{padding:10px 12px;border-radius:10px;border:1px solid var(--bad);color:var(--bad)!important;font-size:14px}
+
+/* iskelet */
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr}
+.bar{background:var(--bar);color:var(--bar-ink);display:flex;align-items:center;gap:12px;padding:10px 20px;min-height:62px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar h1{font-size:17px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.bar .who{margin-left:auto;text-align:right;line-height:1.3;font-size:13.5px;min-width:0}
+.bar .who b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .who span{color:var(--bar-muted);font-size:12.5px}
+.bar .who span.bad{color:#ffb4ab}
+.bar .ib,.bar a.plink{color:var(--bar-muted)}
+.bar .ib:hover{background:#2a2f38;color:#fff}
+.bar a.plink{font-size:14px;font-weight:600;text-decoration:none;padding:11px 4px}
+.bar a.plink:hover{color:#fff}
+
+.cols{display:grid;grid-template-columns:290px minmax(0,1fr) 380px;min-height:0}
+.col{min-height:0;display:flex;flex-direction:column;min-width:0}
+.col+.col{border-left:1px solid var(--line)}
+.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.head{display:flex;align-items:center;gap:8px;padding:16px 18px 10px;min-height:66px}
+.head h2{font-size:18px;line-height:1.25;letter-spacing:-.01em;flex:1;min-width:0;overflow-wrap:anywhere}
+.pad{padding:0 18px 12px}
+.none{padding:26px 22px;color:var(--muted);text-align:center}
+.none b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+
+/* klasörler */
+.flist{list-style:none;margin:0;padding:0 10px 20px}
+.fold{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:0;background:none;border-radius:11px;padding:10px;min-height:58px}
+.fold:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.fold[aria-current=true]{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.fold .ic{color:var(--k);display:grid}
+.fold .ic svg{width:27px;height:27px;fill:color-mix(in srgb,var(--k) 22%,transparent);stroke-width:1.6}
+.fold .tx{flex:1;min-width:0}
+.fold b{display:block;font-weight:600;overflow-wrap:anywhere;line-height:1.35}
+.fold small{color:var(--muted);font-size:13px}
+.fold .n{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.fold.done b{color:var(--muted)}
+.sep{padding:16px 10px 6px;font-size:13.5px;font-weight:600;color:var(--muted)}
+
+/* notlar */
+.notes{background:var(--surface)}
+.compose{margin:0 18px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);overflow:hidden}
+.compose:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.compose textarea{border:0;background:none;box-shadow:none!important;min-height:78px;max-height:38vh;display:block;resize:none;border-radius:0}
+.compose div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px 8px 13px;color:var(--muted);font-size:13px}
+.nlist{list-style:none;margin:0;padding:0 18px 28px}
+.note{border-top:1px solid var(--line);padding:13px 0 15px}
+.note header{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13.5px;min-height:40px}
+.note header span{flex:1}
+.note header b{color:var(--ink2);font-weight:600}
+.note .ib{width:40px;height:40px}
+.note .ib svg{width:18px;height:18px}
+.note p{white-space:pre-wrap;overflow-wrap:anywhere;max-width:72ch;font-size:15.5px;line-height:1.55}
+.note .infold{border:0;background:none;padding:0;color:var(--accent-ink);font-weight:600;text-align:left}
+.tag{font-size:13px;font-weight:600;color:var(--ok);display:inline-flex;gap:4px;align-items:center}
+.tag svg{width:16px;height:16px}
+
+/* alışveriş */
+.add{display:grid;grid-template-columns:1fr 92px 46px;gap:8px}
+.add .btn{padding:0;min-height:46px}
+.prog{padding:0 18px 12px}
+.prog p{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.prog p b{color:var(--ink);font-weight:600}
+.prog div{height:6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 11%,transparent);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok);border-radius:6px;transition:width .3s}
+.slist{list-style:none;margin:0;padding:0 10px}
+.item{display:flex;align-items:center;border-radius:11px}
+.item:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.item label{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:9px 4px 9px 9px;min-height:52px;cursor:pointer}
+.item input{position:absolute;opacity:0;width:1px;height:1px}
+.box{width:26px;height:26px;border-radius:8px;border:2px solid var(--muted);display:grid;place-items:center;flex:none;background:var(--surface)}
+.box svg{width:18px;height:18px;stroke:#fff;stroke-width:3;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .2s}
+.item input:checked+.box{background:#1c7f48;border-color:#1c7f48}
+.item input:checked+.box svg{stroke-dashoffset:0}
+.item input:focus-visible+.box{outline:2px solid var(--accent);outline-offset:2px}
+.item .tx{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.item .tx small{display:block;color:var(--muted);font-size:13px}
+.item .q{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink2);max-width:100px;text-align:right;overflow-wrap:anywhere}
+.item.got .nm{text-decoration:line-through;color:var(--muted)}
+.item.got .q{color:var(--muted);font-weight:400}
+.got-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 4px;font-size:14px;font-weight:600;color:var(--muted)}
+.lnk{border:0;background:none;color:var(--accent-ink);font-weight:600;font-size:14px;min-height:40px;padding:0 4px}
+.lnk:hover{text-decoration:underline}
+
+/* alt sekmeler (telefon) */
+.tabs{display:none}
+
+dialog{border:0;padding:0;border-radius:16px;background:var(--surface);color:var(--ink);width:min(480px,calc(100% - 28px));max-height:calc(100dvh - 28px);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(10,12,16,.55)}
+dialog form{padding:22px;display:grid;gap:16px}
+dialog h2{font-size:19px;line-height:1.3}
+dialog p{color:var(--ink2)}
+dialog label.f{display:grid;gap:6px;font-weight:600;font-size:14px}
+dialog textarea{min-height:200px}
+.acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.acts .left{margin-right:auto}
+.sw{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.sw legend{font-weight:600;font-size:14px;margin-bottom:6px;padding:0}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw span{display:block;width:40px;height:40px;border-radius:11px;background:var(--k);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.sw input:checked+span{box-shadow:0 0 0 3px var(--ink)}
+.sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:#15181e;color:#fff;border:1px solid #343a45;border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;min-height:48px;max-width:calc(100% - 24px);box-shadow:0 14px 40px -10px rgba(0,0,0,.5)}
+.toast button{border:0;background:none;color:#ff9a5e;font-weight:700;min-height:36px;padding:0 10px;white-space:nowrap}
+
+@media (max-width:1180px){.cols{grid-template-columns:250px minmax(0,1fr) 330px}}
+@media (max-width:980px){
+  .app{grid-template-rows:auto 1fr auto}
+  .cols{display:block;position:relative}
+  .col{position:absolute;inset:0;border:0!important;visibility:hidden;background:var(--bg)}
+  .notes{background:var(--surface)}
+  body[data-v=folders] .c-folders,body[data-v=notes] .notes,body[data-v=shop] .shop{visibility:visible}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .tabs button{border:0;background:none;min-height:58px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;color:var(--muted);border-top:3px solid transparent}
+  .tabs button[aria-selected=true]{color:var(--ink);border-top-color:var(--accent)}
+  .tabs em{font-style:normal;font-size:13px;background:var(--btn);color:#fff;border-radius:20px;padding:1px 8px;min-width:24px}
+  .fold[aria-current=true]{background:none;box-shadow:none}
+  .toast{bottom:calc(74px + env(safe-area-inset-bottom))}
+  .bar{padding-left:16px;padding-right:8px}
+}
+@media (min-width:981px){.back{display:none}}
+@media (max-width:480px){.bar h1 .x{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  .bar,.c-folders,.notes,.tabs,.add,.prog div,.ib,.btn,.lnk,.toast{display:none!important}
+  .app,.cols,.col,.scroll{display:block;height:auto;overflow:visible;position:static;border:0!important}
+  body,.col{background:#fff;color:#000}
+  .shop{visibility:visible!important}
+}
+</style>
+</head>
+<body data-v="folders">
+
+<div class="login" id="login">
+  <form id="loginForm">
+    <h1>Atölye Notları ve Alışveriş Listesi</h1>
+    <p id="loginInfo">Bağlanıyor…</p>
+    <p class="err" id="loginErr" role="alert" hidden></p>
+    <label>E-posta<input name="email" type="email" autocomplete="username" required></label>
+    <label>Şifre<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn main" id="loginBtn">Giriş yap</button>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <header class="bar">
+    <h1>Atölye Notları<span class="x"> ve Alışveriş</span></h1>
+    <a class="plink" id="portal" href="../" hidden>Portal</a>
+    <div class="who"><b id="me"></b><span id="conn" role="status">Bağlanıyor…</span></div>
+    <button class="ib" id="logout" type="button" aria-label="Çıkış yap" title="Çıkış yap"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+  </header>
+
+  <main class="cols">
+    <section class="col c-folders" aria-label="İş klasörleri">
+      <div class="head"><h2>İş klasörleri</h2><button class="btn main" id="newFold" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Yeni</button></div>
+      <div class="pad"><input type="search" id="q" placeholder="Klasör veya not ara" aria-label="Klasör veya not ara" autocomplete="off"></div>
+      <div class="scroll" id="folds"></div>
+    </section>
+
+    <section class="col notes" aria-label="Notlar">
+      <div class="head" id="nHead" hidden>
+        <button class="ib back" id="back" type="button" aria-label="Klasörlere dön"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <h2 id="nTitle"></h2>
+        <button class="btn" id="editFold" type="button">Düzenle</button>
+      </div>
+      <form class="compose" id="compose" hidden>
+        <textarea id="nText" placeholder="Bu işle ilgili not yaz…" aria-label="Yeni not"></textarea>
+        <div><span id="nHint"></span><button class="btn main" id="nAdd">Notu kaydet</button></div>
+      </form>
+      <div class="scroll" id="notes"></div>
+    </section>
+
+    <section class="col shop" aria-label="Atölye alışveriş listesi">
+      <div class="head"><h2>Atölye alışveriş listesi</h2><button class="ib" id="share" type="button" aria-label="Listeyi gönder" title="Listeyi gönder"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button></div>
+      <form class="pad add" id="sForm">
+        <input type="text" id="sName" placeholder="Ne alınacak?" aria-label="Ürün adı" maxlength="200" autocomplete="off" enterkeyhint="done">
+        <input type="text" id="sQty" placeholder="Miktar" aria-label="Miktar" maxlength="30" autocomplete="off" enterkeyhint="done">
+        <button class="btn main" aria-label="Listeye ekle" title="Listeye ekle"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      </form>
+      <div class="prog" id="prog" hidden><p><b id="pTxt"></b><span id="pLeft"></span></p><div><i id="pBar"></i></div></div>
+      <div class="scroll" id="shop"></div>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="Bölümler">
+    <button type="button" role="tab" data-tab="folders"><svg class="i" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2.2 2.5h8.3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/></svg>İş klasörleri</button>
+    <button type="button" role="tab" data-tab="shop"><svg class="i" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 4.8M3 12l1.5 1.5L7 10.8M3 18l1.5 1.5L7 16.8"/></svg>Alışveriş <em id="tabN" hidden></em></button>
+  </nav>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+'use strict';
+/* =========================================================
+   Atölye Notları ve Alışveriş Listesi
+   Veritabanı: Tamir Bakım Atölyesi'nin kendi Firebase projesi (tamir-2182c).
+   Mobilya portalının veritabanına (oykum-6de70) BAĞLANMAZ; buraya o projeyi yazmayın.
+
+   Kayıtlar atolye_ayarlar koleksiyonunda, "tur" alanıyla ayrılmış ayrı belgeler olarak durur:
+     tur = not_klasoru | is_notu | alisveris   (belge kimlikleri "defter_" ile başlar)
+   Servis paneli bu koleksiyonda yalnızca "genel" ve "sayac" belgelerini kullanır; onlara dokunulmaz.
+   Böylece yayındaki Firestore kuralları değişmeden, panele yetkili hesaplar burayı da kullanır.
+   ========================================================= */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDbYrNjjpSRlVms54jFrgw4_DJ5VwVQtJA',
+  authDomain: 'tamir-2182c.firebaseapp.com',
+  projectId: 'tamir-2182c',
+  storageBucket: 'tamir-2182c.firebasestorage.app',
+  messagingSenderId: '6072716976',
+  appId: '1:6072716976:web:13dc3271cfea70dbb27575',
+};
+const COL = 'atolye_ayarlar';
+const T = { fold: 'not_klasoru', note: 'is_notu', item: 'alisveris' };
+const PORTAL_OWNER = 'slatrap@gmail.com';   // "Portal" bağlantısını yalnızca bu hesap görür
+const NAMES = { 'slatrap@gmail.com': 'Mesut ACAN', 'salu55864@gmail.com': 'Muhammet Şalu' };
+const COLORS = ['#e8711c', '#2f7fd1', '#2b9a5c', '#c9972b', '#8d5fc4', '#cf4660', '#5f7384'];
+const COLOR_NAMES = ['Turuncu', 'Mavi', 'Yeşil', 'Sarı', 'Mor', 'Kırmızı', 'Gri'];
+
+let auth, db, user = null, unsub = [], names = {}, ready = false, cur = null, denied = false;
+const docs = new Map(), drafts = {};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const low = s => String(s ?? '').toLocaleLowerCase('tr-TR');
+const svg = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const IC = {
+  fold: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2.2 2.5h8.3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+};
+const nameOf = m => m ? ({ ...NAMES, ...names }[low(m)] || String(m).split('@')[0]) : '';
+const when = ms => {
+  const d = new Date(ms), n = new Date(), y = new Date(); y.setDate(n.getDate() - 1);
+  const h = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === n.toDateString()) return 'Bugün ' + h;
+  if (d.toDateString() === y.toDateString()) return 'Dün ' + h;
+  return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) }) + ' ' + h;
+};
+const list = t => [...docs.values()].filter(d => d.tur === t);
+const notesOf = id => list(T.note).filter(n => n.klasor === id).sort((a, b) => b.at - a.at);
+
+/* ---------- kayıt ---------- */
+const errText = e => /permission-denied/.test(e?.code) ? 'Bu hesabın kayıt izni yok.' : 'Kaydedilemedi: ' + (e?.message || 'bilinmeyen hata');
+/* Yazma beklenmez: internet yokken de ekranda hemen görünür, bağlantı gelince eşitlenir. */
+const fire = p => { p.catch(e => toast(errText(e))); };
+const newRef = () => db.collection(COL).doc('defter_' + db.collection(COL).doc().id);
+const ref = id => db.collection(COL).doc(id);
+const stamp = () => ({ guncelleyen: user.email, guncelleme: Date.now() });
+function create(tur, data) { const r = newRef(); fire(r.set({ tur, at: Date.now(), yazan: user.email, ...data })); return r.id; }
+const patch = (id, data) => fire(ref(id).update({ ...data, ...stamp() }));
+async function bulk(ops) {           // ops: [[id, veri|null]]  null = sil
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = db.batch();
+    ops.slice(i, i + 400).forEach(([id, v]) => v ? b.set(ref(id), v) : b.delete(ref(id)));
+    fire(b.commit());
+  }
+}
+const raw = d => { const { id, ...v } = d; return v; };
+function removeWithUndo(arr, msg) {
+  const keep = arr.map(d => [d.id, raw(d)]);
+  bulk(keep.map(([id]) => [id, null]));
+  toast(msg, () => bulk(keep));
+}
+
+/* ---------- bildirim / pencere ---------- */
+let tt;
+function toast(msg, undo) {
+  const el = $('#toast'); clearTimeout(tt);
+  el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">Geri al</button>' : '<i></i>'}`;
+  if (undo) el.querySelector('button').onclick = () => { undo(); el.hidden = true; };
+  el.hidden = false; tt = setTimeout(() => el.hidden = true, undo ? 7000 : 3500);
+}
+function dialog(html, onSave) {
+  const d = $('#dlg');
+  d.innerHTML = `<form method="dialog">${html}</form>`;
+  d.querySelector('form').onsubmit = e => { e.preventDefault(); if (onSave(e.target) !== false) d.close(); };
+  d.querySelectorAll('[data-x]').forEach(b => b.onclick = () => d.close());
+  d.showModal();
+  return d;
+}
+
+/* ---------- klasörler ---------- */
+function foldDialog(f) {
+  const sel = f ? f.renk : list(T.fold).length % COLORS.length;
+  const d = dialog(`<h2 id="dlgT">${f ? 'Klasörü düzenle' : 'Yeni iş klasörü'}</h2>
+    <label class="f">Klasör adı<input type="text" name="ad" maxlength="120" required autocomplete="off" placeholder="Örn: Yazıcı bakımları" value="${esc(f?.ad)}"></label>
+    <fieldset class="sw"><legend>Renk</legend>${COLORS.map((c, i) => `<label><input type="radio" name="renk" value="${i}" aria-label="${COLOR_NAMES[i]}" ${i === sel ? 'checked' : ''}><span style="--k:${c}"></span></label>`).join('')}</fieldset>
+    ${f ? `<button class="btn" type="button" data-done>${f.bitti ? 'Yeniden aç' : 'İş bitti, tamamlananlara taşı'}</button>` : ''}
+    <div class="acts">${f ? '<button class="btn red left" type="button" data-del>Klasörü sil</button>' : ''}<button class="btn" type="button" data-x>Vazgeç</button><button class="btn main">${f ? 'Kaydet' : 'Klasörü oluştur'}</button></div>`,
+  form => {
+    const ad = form.ad.value.trim(); if (!ad) { form.ad.focus(); return false; }
+    const v = { ad, renk: +form.renk.value };
+    if (f) patch(f.id, v); else { $('#q').value = ''; openFold(create(T.fold, { ...v, bitti: false })); }
+  });
+  d.querySelector('[name=ad]').focus();
+  if (!f) return;
+  d.querySelector('[data-done]').onclick = () => {
+    patch(f.id, { bitti: !f.bitti }); d.close();
+    toast(f.bitti ? 'Klasör yeniden açıldı' : 'Klasör tamamlananlara taşındı');
+  };
+  d.querySelector('[data-del]').onclick = () => {
+    const ns = notesOf(f.id);
+    d.close();
+    dialog(`<h2 id="dlgT">“${esc(f.ad)}” silinsin mi?</h2><p>${ns.length ? `İçindeki ${ns.length} not da silinir.` : 'Bu klasörde not yok.'}</p>
+      <div class="acts"><button class="btn" type="button" data-x>Vazgeç</button><button class="btn red">Klasörü sil</button></div>`, () => {
+      const all = [f, ...notesOf(f.id)];
+      if (cur === f.id) { cur = null; show('folders'); }
+      removeWithUndo(all, 'Klasör silindi');
+    });
+  };
+}
+function openFold(id) {
+  if (cur) drafts[cur] = $('#nText').value;
+  cur = id; $('#nText').value = drafts[id] || '';
+  show('notes'); render(); $('#notes').scrollTop = 0;
+}
+const foldRow = f => {
+  const ns = notesOf(f.id);
+  return `<li><button type="button" class="fold ${f.bitti ? 'done' : ''}" data-f="${esc(f.id)}" aria-current="${f.id === cur}" style="--k:${COLORS[f.renk] || COLORS[0]}">
+    <span class="ic">${svg(IC.fold)}</span><span class="tx"><b>${esc(f.ad)}</b><small>${ns.length ? 'Son not: ' + when(ns[0].at) : 'Henüz not yok'}</small></span><span class="n">${ns.length || ''}</span></button></li>`;
+};
+function renderFolds() {
+  const q = low($('#q').value.trim()), box = $('#folds');
+  const last = f => Math.max(f.at, notesOf(f.id)[0]?.at || 0);
+  let fs = list(T.fold).sort((a, b) => last(b) - last(a));
+  if (!ready) { box.innerHTML = '<p class="none">Yükleniyor…</p>'; return; }
+  if (!fs.length) { box.innerHTML = '<p class="none"><b>Henüz klasör yok</b>Her iş için bir klasör aç, notlarını içine yaz.</p>'; return; }
+  let hits = [];
+  if (q) {
+    fs = fs.filter(f => low(f.ad).includes(q));
+    hits = list(T.note).filter(n => low(n.metin).includes(q) && docs.has(n.klasor)).sort((a, b) => b.at - a.at).slice(0, 50);
+  }
+  const open = fs.filter(f => !f.bitti), done = fs.filter(f => f.bitti);
+  const snip = t => { const i = low(t).indexOf(q), s = Math.max(0, i - 25); return (s ? '…' : '') + t.slice(s, s + 90).replace(/\s+/g, ' ') + (t.length > s + 90 ? '…' : ''); };
+  box.innerHTML = (open.length ? `<ul class="flist" style="padding-bottom:0">${open.map(foldRow).join('')}</ul>` : '')
+    + (done.length ? `<p class="sep pad" style="padding-bottom:4px">Tamamlanan işler</p><ul class="flist" style="padding-bottom:0">${done.map(foldRow).join('')}</ul>` : '')
+    + (hits.length ? `<p class="sep pad" style="padding-bottom:4px">Notlarda bulunanlar</p><ul class="flist">${hits.map(n => `<li><button type="button" class="fold" data-f="${esc(n.klasor)}"><span class="tx"><b>${esc(docs.get(n.klasor).ad)}</b><small>${esc(snip(n.metin))}</small></span></button></li>`).join('')}</ul>` : '')
+    || '<p class="none">Aramaya uyan klasör veya not yok.</p>';
+}
+
+/* ---------- notlar ---------- */
+function renderNotes() {
+  const f = cur && docs.get(cur), on = !!f;
+  $('#nHead').hidden = $('#compose').hidden = !on;
+  if (!on) { $('#notes').innerHTML = ready ? '<p class="none" style="padding-top:22vh"><b>Bir iş klasörü seç</b>Notların burada açılır.</p>' : ''; return; }
+  $('#nTitle').innerHTML = esc(f.ad) + (f.bitti ? ` <span class="tag">${svg(IC.ok)}Tamamlandı</span>` : '');
+  const ns = notesOf(cur);
+  $('#notes').innerHTML = ns.length ? `<ul class="nlist">${ns.map(n => `<li class="note"><header><span><b>${esc(nameOf(n.yazan))}</b> · ${when(n.at)}${n.guncelleme ? ' · düzenlendi' : ''}</span>
+      <button class="ib" type="button" data-ne="${esc(n.id)}" aria-label="Notu düzenle" title="Düzenle">${svg(IC.edit)}</button><button class="ib" type="button" data-nd="${esc(n.id)}" aria-label="Notu sil" title="Sil">${svg(IC.del)}</button></header>
+      <p>${esc(n.metin)}</p></li>`).join('')}</ul>` : '<p class="none">Bu klasörde henüz not yok. İlk notunu yukarıya yaz.</p>';
+}
+function addNote() {
+  const t = $('#nText').value.trim(); if (!t || !cur) { $('#nText').focus(); return; }
+  create(T.note, { klasor: cur, metin: t });
+  $('#nText').value = ''; delete drafts[cur]; $('#notes').scrollTop = 0;
+}
+function noteDialog(n) {
+  dialog(`<h2 id="dlgT">Notu düzenle</h2><textarea name="metin" aria-label="Not" required>${esc(n.metin)}</textarea>
+    <div class="acts"><button class="btn" type="button" data-x>Vazgeç</button><button class="btn main">Kaydet</button></div>`, form => {
+    const t = form.metin.value.trim(); if (!t) return false;
+    if (t !== n.metin) patch(n.id, { metin: t });
+  });
+}
+
+/* ---------- alışveriş ---------- */
+const itemRow = s => `<li class="item ${s.alindi ? 'got' : ''}"><label><input type="checkbox" data-s="${esc(s.id)}" ${s.alindi ? 'checked' : ''}><span class="box">${svg(IC.ok)}</span>
+  <span class="tx"><span class="nm">${esc(s.ad)}</span>${s.alindi && s.alindi_at ? `<small>${esc(nameOf(s.alan))} aldı · ${when(s.alindi_at)}</small>` : ''}</span><span class="q">${esc(s.miktar)}</span></label>
+  <button class="ib" type="button" data-se="${esc(s.id)}" aria-label="${esc(s.ad)} düzenle" title="Düzenle">${svg(IC.edit)}</button></li>`;
+const shopLists = () => {
+  const all = list(T.item);
+  return { todo: all.filter(s => !s.alindi).sort((a, b) => a.at - b.at), got: all.filter(s => s.alindi).sort((a, b) => b.alindi_at - a.alindi_at) };
+};
+function renderShop() {
+  const { todo, got } = shopLists(), n = todo.length + got.length;
+  $('#prog').hidden = !n; $('#share').hidden = !todo.length;
+  $('#pTxt').textContent = todo.length ? `${n} üründen ${got.length} tanesi alındı` : 'Hepsi alındı';
+  $('#pLeft').textContent = todo.length ? `${todo.length} kaldı` : '';
+  $('#pBar').style.width = n ? got.length / n * 100 + '%' : 0;
+  $('#tabN').hidden = !todo.length; $('#tabN').textContent = todo.length;
+  const a = document.activeElement?.dataset?.s;
+  $('#shop').innerHTML = !ready ? '<p class="none">Yükleniyor…</p>' : !n ? '<p class="none"><b>Liste boş</b>Atölyeye alınacakları yukarıdan ekle, aldıkça işaretle.</p>'
+    : `<ul class="slist">${todo.map(itemRow).join('')}</ul>` + (got.length ? `<div class="got-head"><span>Alınanlar (${got.length})</span><button class="lnk" type="button" id="clearGot">Alınanları temizle</button></div><ul class="slist" style="padding-bottom:24px">${got.map(itemRow).join('')}</ul>` : '');
+  if (a) document.querySelector(`[data-s="${CSS.escape(a)}"]`)?.focus({ preventScroll: true });
+}
+function addItems() {
+  const el = $('#sName'), ad = el.value.trim();
+  if (ad) { create(T.item, { ad, miktar: $('#sQty').value.trim(), alindi: false }); el.value = $('#sQty').value = ''; }
+  el.focus();
+  const sc = $('#shop'), li = sc.querySelector('.slist')?.lastElementChild;
+  if (ad && li) li.scrollIntoView({ block: 'nearest' });
+}
+function pasteItems(e) {             // birden çok satır yapıştırılırsa her satır ayrı ürün olur
+  const rows = (e.clipboardData?.getData('text') || '').split(/\r?\n/).map(s => s.replace(/^[\s\-•*☐☑]+/, '').trim().slice(0, 200)).filter(Boolean).slice(0, 100);
+  if (rows.length < 2) return;
+  e.preventDefault();
+  const t = Date.now();
+  bulk(rows.map((ad, i) => [newRef().id, { tur: T.item, at: t + i, yazan: user.email, ad, miktar: '', alindi: false }]));
+  toast(rows.length + ' ürün eklendi');
+}
+function itemDialog(s) {
+  const d = dialog(`<h2 id="dlgT">Ürünü düzenle</h2><label class="f">Ürün<input type="text" name="ad" maxlength="200" required autocomplete="off" value="${esc(s.ad)}"></label>
+    <label class="f">Miktar<input type="text" name="miktar" maxlength="30" autocomplete="off" placeholder="Örn: 2 adet" value="${esc(s.miktar)}"></label>
+    <div class="acts"><button class="btn red left" type="button" data-del>Listeden sil</button><button class="btn" type="button" data-x>Vazgeç</button><button class="btn main">Kaydet</button></div>`, form => {
+    const ad = form.ad.value.trim(); if (!ad) return false;
+    patch(s.id, { ad, miktar: form.miktar.value.trim() });
+  });
+  d.querySelector('[data-del]').onclick = () => { d.close(); removeWithUndo([s], 'Ürün silindi'); };
+}
+async function shareList() {
+  const text = 'Atölye alışveriş listesi\n' + shopLists().todo.map(s => `- ${s.ad}${s.miktar ? ' (' + s.miktar + ')' : ''}`).join('\n');
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ text }); } catch { } return; }
+  try { await navigator.clipboard.writeText(text); toast('Alınacaklar kopyalandı, mesaja yapıştırabilirsin'); }
+  catch { toast('Kopyalanamadı'); }
+}
+
+/* ---------- görünüm ---------- */
+function show(v) {
+  document.body.dataset.v = v;
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === (v === 'shop' ? 'shop' : 'folders')));
+}
+function render() {
+  if (denied) return;
+  if (ready && cur && !docs.has(cur)) { cur = null; if (document.body.dataset.v === 'notes') show('folders'); }
+  renderFolds(); renderNotes(); renderShop();
+}
+const setConn = (t, bad) => { $('#conn').textContent = t; $('#conn').className = bad ? 'bad' : ''; };
+
+function start() {
+  ready = denied = false; render(); setConn('Bağlanıyor…');
+  unsub.push(db.collection(COL).where('tur', 'in', Object.values(T)).onSnapshot({ includeMetadataChanges: true }, s => {
+    const ch = s.docChanges();
+    ch.forEach(c => c.type === 'removed' ? docs.delete(c.doc.id) : docs.set(c.doc.id, { ...c.doc.data(), id: c.doc.id }));
+    const first = !ready && (!s.metadata.fromCache || docs.size > 0);
+    if (first) ready = true;
+    setConn(s.metadata.fromCache ? 'Çevrimdışı, sonra eşitlenecek' : s.metadata.hasPendingWrites ? 'Kaydediliyor…' : 'Kaydedildi', s.metadata.fromCache);
+    if (ch.length || first) render();
+  }, e => {
+    console.error(e); denied = true; setConn('Bağlantı hatası', true);
+    $('#nHead').hidden = $('#compose').hidden = true; show('folders');
+    $('#folds').innerHTML = /permission-denied/.test(e.code)
+      ? `<p class="none"><b>Bu hesabın yetkisi yok</b>${esc(user?.email)} atölye veritabanında yetkili değil. Doğru hesapla gir ya da yöneticiden yetki iste.</p>`
+      : `<p class="none"><b>Kayıtlar açılamadı</b>Sayfayı yenileyip tekrar dene.</p>`;
+    $('#notes').innerHTML = $('#shop').innerHTML = '';
+  }));
+  unsub.push(ref('genel').onSnapshot(s => {   // görünen adlar servis panelindeki ayardan okunur
+    const m = s.data()?.user_names || {};
+    names = Object.fromEntries(Object.entries(m).map(([k, v]) => [low(k), v]));
+    $('#me').textContent = nameOf(user?.email); if (ready) render();
+  }, () => { }));
+}
+function stop() { unsub.forEach(u => u()); unsub = []; docs.clear(); cur = null; ready = false; for (const k in drafts) delete drafts[k]; $('#nText').value = ''; if ($('#dlg').open) $('#dlg').close(); }
+
+/* ---------- olaylar ---------- */
+$('#newFold').onclick = () => { if (ready) foldDialog(); };
+$('#editFold').onclick = () => docs.has(cur) && foldDialog(docs.get(cur));
+$('#back').onclick = () => show('folders');
+$('#q').oninput = () => { if (!denied) renderFolds(); };
+$('#folds').onclick = e => { const b = e.target.closest('[data-f]'); if (b) openFold(b.dataset.f); };
+$('#compose').onsubmit = e => { e.preventDefault(); addNote(); };
+$('#nText').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addNote(); } };
+$('#notes').onclick = e => {
+  const b = e.target.closest('[data-ne],[data-nd]'); if (!b) return;
+  const n = docs.get(b.dataset.ne || b.dataset.nd); if (!n) return;
+  b.dataset.ne ? noteDialog(n) : removeWithUndo([n], 'Not silindi');
+};
+$('#sForm').onsubmit = e => { e.preventDefault(); if (ready) addItems(); };
+$('#sName').addEventListener('paste', e => { if (ready) pasteItems(e); });
+$('#shop').onchange = e => {
+  const id = e.target.dataset.s; if (!id) return;
+  const on = e.target.checked;
+  patch(id, { alindi: on, alindi_at: on ? Date.now() : null, alan: on ? user.email : null });
+};
+$('#shop').onclick = e => {
+  const b = e.target.closest('[data-se]');
+  if (b) { const s = docs.get(b.dataset.se); if (s) itemDialog(s); }
+  if (e.target.closest('#clearGot')) { const g = shopLists().got; removeWithUndo(g, g.length + ' ürün listeden kaldırıldı'); }
+};
+$('#share').onclick = shareList;
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
+if (matchMedia('(pointer:fine)').matches) $('#nHint').textContent = 'Ctrl + Enter ile de kaydedilir';
+
+$('#logout').onclick = () => dialog(`<h2 id="dlgT">Çıkış yapılsın mı?</h2><p>Bu cihazda servis panelindeki oturum da kapanır.</p>
+  <div class="acts"><button class="btn" type="button" data-x>Vazgeç</button><button class="btn main">Çıkış yap</button></div>`, () => { auth.signOut(); });
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!auth) return;
+  const f = e.target, err = $('#loginErr'), btn = $('#loginBtn');
+  err.hidden = true; btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
+  try { await auth.signInWithEmailAndPassword(f.email.value.trim(), f.password.value); f.password.value = ''; }
+  catch (x) {
+    const c = x.code || '';
+    err.textContent = /invalid|wrong-password|user-not-found/.test(c) ? 'E-posta veya şifre hatalı.' : /too-many/.test(c) ? 'Çok fazla deneme yapıldı. Biraz sonra tekrar dene.'
+      : /network/.test(c) ? 'İnternet bağlantısı yok.' : 'Giriş yapılamadı: ' + x.message;
+    err.hidden = false;
+  }
+  btn.disabled = false; btn.textContent = 'Giriş yap';
+};
+
+(function init() {
+  show('folders');
+  if (typeof firebase === 'undefined') { $('#loginInfo').textContent = 'Bağlantı kurulamadı. İnterneti kontrol edip sayfayı yenile.'; return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth = firebase.auth(); db = firebase.firestore();
+  db.enablePersistence({ synchronizeTabs: true }).catch(() => { });
+  auth.onAuthStateChanged(u => {
+    stop(); user = u;
+    $('#login').hidden = !!u; $('#app').hidden = !u;
+    $('#loginInfo').textContent = 'Tamir bakım atölyesi panelindeki e-posta ve şifrenle gir.';
+    if (!u) return;
+    $('#me').textContent = nameOf(u.email); $('#portal').hidden = low(u.email) !== PORTAL_OWNER;
+    start();
+  });
+})();
+</script>
+</body>
+</html>
