@@ -87,7 +87,16 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 .fold b{display:block;font-weight:600;overflow-wrap:anywhere;line-height:1.35}
 .fold small{color:var(--muted);font-size:13px}
 .fold .n{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
-.fold.done b{color:var(--muted)}
+.fold .stt{display:block;font-weight:600}
+.stt.wait{color:var(--accent-ink)}.stt.fin{color:var(--ok)}
+.arch{margin:8px 18px 14px;width:calc(100% - 36px);justify-content:flex-start}
+.arch span{margin-left:auto;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.cnt{padding:0 20px 8px;color:var(--muted);font-size:13.5px}
+.state{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 18px 14px;padding:10px 10px 10px 14px;border-radius:12px;border:1px solid var(--line);border-left:5px solid var(--accent);min-height:64px}
+.state.fin{border-left-color:var(--ok)}
+.state>div{flex:1;min-width:170px;line-height:1.35}
+.state small{display:block;color:var(--muted);font-size:13px}
+.btn.good{background:#1c7f48;border-color:#1c7f48;color:#fff}
 .sep{padding:16px 10px 6px;font-size:13.5px;font-weight:600;color:var(--muted)}
 
 /* notlar */
@@ -105,8 +114,6 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 .note .ib svg{width:18px;height:18px}
 .note p{white-space:pre-wrap;overflow-wrap:anywhere;max-width:72ch;font-size:15.5px;line-height:1.55}
 .note .infold{border:0;background:none;padding:0;color:var(--accent-ink);font-weight:600;text-align:left}
-.tag{font-size:13px;font-weight:600;color:var(--ok);display:inline-flex;gap:4px;align-items:center}
-.tag svg{width:16px;height:16px}
 
 /* alışveriş */
 .add{display:grid;grid-template-columns:1fr 92px 46px;gap:8px}
@@ -206,9 +213,11 @@ dialog textarea{min-height:200px}
 
   <main class="cols">
     <section class="col c-folders" aria-label="İş klasörleri">
-      <div class="head"><h2>İş klasörleri</h2><button class="btn main" id="newFold" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Yeni</button></div>
+      <div class="head"><button class="ib" id="archBack" type="button" aria-label="Açık işlere dön" title="Açık işlere dön" hidden><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="fTitle">İş klasörleri</h2><button class="btn main" id="newFold" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Yeni</button></div>
       <div class="pad"><input type="search" id="q" placeholder="Klasör veya not ara" aria-label="Klasör veya not ara" autocomplete="off"></div>
+      <div class="pad" id="perBox" hidden><select id="per" aria-label="Tamamlanma tarihi"><option value="all">Tüm zamanlar</option><option value="m0">Bu ay tamamlananlar</option><option value="m1">Geçen ay tamamlananlar</option><option value="m3">Son 3 ay</option><option value="y0">Bu yıl</option><option value="y1">Geçen yıl</option></select></div>
       <div class="scroll" id="folds"></div>
+      <button class="btn arch" id="archOpen" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M3 4.5h18v4H3zM5 8.5v11h14v-11M10 12.5h4"/></svg>Tamamlanan işler<span id="archN"></span></button>
     </section>
 
     <section class="col notes" aria-label="Notlar">
@@ -217,6 +226,7 @@ dialog textarea{min-height:200px}
         <h2 id="nTitle"></h2>
         <button class="btn" id="editFold" type="button">Düzenle</button>
       </div>
+      <div class="state" id="state" hidden></div>
       <form class="compose" id="compose" hidden>
         <textarea id="nText" placeholder="Bu işle ilgili not yaz…" aria-label="Yeni not"></textarea>
         <div><span id="nHint"></span><button class="btn main" id="nAdd">Notu kaydet</button></div>
@@ -275,7 +285,7 @@ const NAMES = { 'slatrap@gmail.com': 'Mesut ACAN', 'salu55864@gmail.com': 'Muham
 const COLORS = ['#e8711c', '#2f7fd1', '#2b9a5c', '#c9972b', '#8d5fc4', '#cf4660', '#5f7384'];
 const COLOR_NAMES = ['Turuncu', 'Mavi', 'Yeşil', 'Sarı', 'Mor', 'Kırmızı', 'Gri'];
 
-let auth, db, user = null, unsub = [], names = {}, ready = false, cur = null, denied = false;
+let auth, db, user = null, unsub = [], names = {}, ready = false, cur = null, denied = false, arch = false;   // arch: Tamamlanan işler ekranı açık mı
 const docs = new Map(), drafts = {};
 
 const $ = s => document.querySelector(s);
@@ -345,19 +355,14 @@ function foldDialog(f) {
   const d = dialog(`<h2 id="dlgT">${f ? 'Klasörü düzenle' : 'Yeni iş klasörü'}</h2>
     <label class="f">Klasör adı<input type="text" name="ad" maxlength="120" required autocomplete="off" placeholder="Örn: Yazıcı bakımları" value="${esc(f?.ad)}"></label>
     <fieldset class="sw"><legend>Renk</legend>${COLORS.map((c, i) => `<label><input type="radio" name="renk" value="${i}" aria-label="${COLOR_NAMES[i]}" ${i === sel ? 'checked' : ''}><span style="--k:${c}"></span></label>`).join('')}</fieldset>
-    ${f ? `<button class="btn" type="button" data-done>${f.bitti ? 'Yeniden aç' : 'İş bitti, tamamlananlara taşı'}</button>` : ''}
     <div class="acts">${f ? '<button class="btn red left" type="button" data-del>Klasörü sil</button>' : ''}<button class="btn" type="button" data-x>Vazgeç</button><button class="btn main">${f ? 'Kaydet' : 'Klasörü oluştur'}</button></div>`,
   form => {
     const ad = form.ad.value.trim(); if (!ad) { form.ad.focus(); return false; }
     const v = { ad, renk: +form.renk.value };
-    if (f) patch(f.id, v); else { $('#q').value = ''; openFold(create(T.fold, { ...v, bitti: false })); }
+    if (f) patch(f.id, v); else { $('#q').value = ''; arch = false; openFold(create(T.fold, { ...v, bitti: false })); }
   });
   d.querySelector('[name=ad]').focus();
   if (!f) return;
-  d.querySelector('[data-done]').onclick = () => {
-    patch(f.id, { bitti: !f.bitti }); d.close();
-    toast(f.bitti ? 'Klasör yeniden açıldı' : 'Klasör tamamlananlara taşındı');
-  };
   d.querySelector('[data-del]').onclick = () => {
     const ns = notesOf(f.id);
     d.close();
@@ -374,40 +379,72 @@ function openFold(id) {
   cur = id; $('#nText').value = drafts[id] || '';
   show('notes'); render(); $('#notes').scrollTop = 0;
 }
+/* Durum: bitti=false → eksik, tamamlanması bekleniyor · bitti=true → eksikler giderildi (yalnızca Tamamlanan işler'de) */
+const doneAt = f => f.bitti_at || f.guncelleme || f.at;
+function setDone(f, on) {
+  if (on && cur === f.id && $('#nText').value.trim()) addNote();      // yazılıp kaydedilmemiş son not kaybolmasın
+  patch(f.id, { bitti: on, bitti_at: on ? Date.now() : null, bitiren: on ? user.email : null });
+  if (on) { cur = null; show('folders'); render(); toast('Eksikler giderildi, tamamlanan işlere taşındı', () => patch(f.id, { bitti: false, bitti_at: null, bitiren: null })); }
+  else { arch = false; $('#q').value = ''; render(); toast('Klasör yeniden açıldı'); }
+}
+function setArch(on) {
+  if (cur) drafts[cur] = $('#nText').value;
+  arch = on; cur = null; $('#nText').value = ''; $('#q').value = ''; $('#per').value = 'all'; show('folders'); render(); $('#folds').scrollTop = 0;
+}
+function inPeriod(ms, p) {
+  if (p === 'all') return true;
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+  const [a, b] = { m0: [new Date(y, m, 1), null], m1: [new Date(y, m - 1, 1), new Date(y, m, 1)], m3: [new Date(y, m - 3, n.getDate()), null],
+    y0: [new Date(y, 0, 1), null], y1: [new Date(y - 1, 0, 1), new Date(y, 0, 1)] }[p];
+  return ms >= +a && (!b || ms < +b);
+}
 const foldRow = f => {
   const ns = notesOf(f.id);
-  return `<li><button type="button" class="fold ${f.bitti ? 'done' : ''}" data-f="${esc(f.id)}" aria-current="${f.id === cur}" style="--k:${COLORS[f.renk] || COLORS[0]}">
-    <span class="ic">${svg(IC.fold)}</span><span class="tx"><b>${esc(f.ad)}</b><small>${ns.length ? 'Son not: ' + when(ns[0].at) : 'Henüz not yok'}</small></span><span class="n">${ns.length || ''}</span></button></li>`;
+  return `<li><button type="button" class="fold" data-f="${esc(f.id)}" aria-current="${f.id === cur}" style="--k:${COLORS[f.renk] || COLORS[0]}">
+    <span class="ic">${svg(IC.fold)}</span><span class="tx"><b>${esc(f.ad)}</b>${f.bitti ? `<small class="stt fin">Eksikler giderildi</small><small>${when(doneAt(f))}</small>`
+      : `<small class="stt wait">Eksik, tamamlanması bekleniyor</small><small>${ns.length ? 'Son not: ' + when(ns[0].at) : 'Henüz not yok'}</small>`}</span><span class="n">${ns.length || ''}</span></button></li>`;
 };
 function renderFolds() {
-  const q = low($('#q').value.trim()), box = $('#folds');
+  const q = low($('#q').value.trim()), box = $('#folds'), all = list(T.fold);
   const last = f => Math.max(f.at, notesOf(f.id)[0]?.at || 0);
-  let fs = list(T.fold).sort((a, b) => last(b) - last(a));
+  const open = all.filter(f => !f.bitti).sort((a, b) => last(b) - last(a)), done = all.filter(f => f.bitti).sort((a, b) => doneAt(b) - doneAt(a));
+  $('#fTitle').textContent = arch ? 'Tamamlanan işler' : 'İş klasörleri';
+  $('#archBack').hidden = $('#perBox').hidden = !arch; $('#newFold').hidden = arch;
+  $('#archOpen').hidden = arch || !ready; $('#archN').textContent = done.length || '';
+  $('#q').placeholder = arch ? 'Tamamlananlarda ara' : 'Klasör veya not ara';
   if (!ready) { box.innerHTML = '<p class="none">Yükleniyor…</p>'; return; }
-  if (!fs.length) { box.innerHTML = '<p class="none"><b>Henüz klasör yok</b>Her iş için bir klasör aç, notlarını içine yaz.</p>'; return; }
-  let hits = [];
-  if (q) {
-    fs = fs.filter(f => low(f.ad).includes(q));
-    hits = list(T.note).filter(n => low(n.metin).includes(q) && docs.has(n.klasor)).sort((a, b) => b.at - a.at).slice(0, 50);
-  }
-  const open = fs.filter(f => !f.bitti), done = fs.filter(f => f.bitti);
+  const nameHit = f => low(f.ad).includes(q), noteHits = fs => {
+    const ids = new Set(fs.map(f => f.id));
+    return list(T.note).filter(n => ids.has(n.klasor) && low(n.metin).includes(q)).sort((a, b) => b.at - a.at);
+  };
+  const ul = fs => fs.length ? `<ul class="flist" style="padding-bottom:0">${fs.map(foldRow).join('')}</ul>` : '';
   const snip = t => { const i = low(t).indexOf(q), s = Math.max(0, i - 25); return (s ? '…' : '') + t.slice(s, s + 90).replace(/\s+/g, ' ') + (t.length > s + 90 ? '…' : ''); };
-  box.innerHTML = (open.length ? `<ul class="flist" style="padding-bottom:0">${open.map(foldRow).join('')}</ul>` : '')
-    + (done.length ? `<p class="sep pad" style="padding-bottom:4px">Tamamlanan işler</p><ul class="flist" style="padding-bottom:0">${done.map(foldRow).join('')}</ul>` : '')
-    + (hits.length ? `<p class="sep pad" style="padding-bottom:4px">Notlarda bulunanlar</p><ul class="flist">${hits.map(n => `<li><button type="button" class="fold" data-f="${esc(n.klasor)}"><span class="tx"><b>${esc(docs.get(n.klasor).ad)}</b><small>${esc(snip(n.metin))}</small></span></button></li>`).join('')}</ul>` : '')
-    || '<p class="none">Aramaya uyan klasör veya not yok.</p>';
+  const hitList = h => h.length ? `<p class="sep pad" style="padding-bottom:4px">Notlarda bulunanlar</p><ul class="flist">${h.slice(0, 50).map(n => `<li><button type="button" class="fold" data-f="${esc(n.klasor)}"><span class="tx"><b>${esc(docs.get(n.klasor).ad)}</b><small>${esc(snip(n.metin))}</small></span></button></li>`).join('')}</ul>` : '';
+  if (arch) {
+    const base = done.filter(f => inPeriod(doneAt(f), $('#per').value)), ids = q && new Set(noteHits(base).map(n => n.klasor));
+    const res = q ? base.filter(f => nameHit(f) || ids.has(f.id)) : base;
+    box.innerHTML = !done.length ? '<p class="none"><b>Tamamlanan iş yok</b>Eksikleri giderilen klasörler burada saklanır.</p>'
+      : !res.length ? '<p class="none">Bu sorguya uyan tamamlanmış iş yok.</p>' : `<p class="cnt">${res.length} kayıt</p>` + ul(res);
+    return;
+  }
+  if (!q) { box.innerHTML = ul(open) || (done.length ? '<p class="none"><b>Bekleyen iş yok</b>Tüm klasörlerde eksikler giderildi.</p>' : '<p class="none"><b>Henüz klasör yok</b>Her iş için bir klasör aç, notlarını içine yaz.</p>'); return; }
+  box.innerHTML = ul(open.filter(nameHit)) + hitList(noteHits(open)) || '<p class="none">Açık işlerde bulunamadı. Eski kayıtlar için Tamamlanan işler ekranında ara.</p>';
 }
 
 /* ---------- notlar ---------- */
 function renderNotes() {
   const f = cur && docs.get(cur), on = !!f;
-  $('#nHead').hidden = $('#compose').hidden = !on;
-  if (!on) { $('#notes').innerHTML = ready ? '<p class="none" style="padding-top:22vh"><b>Bir iş klasörü seç</b>Notların burada açılır.</p>' : ''; return; }
-  $('#nTitle').innerHTML = esc(f.ad) + (f.bitti ? ` <span class="tag">${svg(IC.ok)}Tamamlandı</span>` : '');
+  $('#nHead').hidden = $('#state').hidden = !on; $('#compose').hidden = !on || f.bitti;
+  if (!on) { $('#notes').innerHTML = ready ? '<p class="none" style="padding-top:22vh"><b>Bir iş klasörü seç</b>Notlar burada açılır.</p>' : ''; return; }
+  $('#nTitle').textContent = f.ad;
+  $('#state').className = 'state' + (f.bitti ? ' fin' : '');
+  $('#state').innerHTML = f.bitti
+    ? `<div><b class="stt fin">Eksikler giderildi</b><small>${when(doneAt(f))}${f.bitiren ? ' · ' + esc(nameOf(f.bitiren)) : ''}</small></div><button class="btn" type="button" data-done="0">Yeniden aç</button>`
+    : `<div><b class="stt wait">Eksik, tamamlanması bekleniyor</b></div><button class="btn good" type="button" data-done="1">${svg(IC.ok)}Eksikler giderildi</button>`;
   const ns = notesOf(cur);
   $('#notes').innerHTML = ns.length ? `<ul class="nlist">${ns.map(n => `<li class="note"><header><span><b>${esc(nameOf(n.yazan))}</b> · ${when(n.at)}${n.guncelleme ? ' · düzenlendi' : ''}</span>
-      <button class="ib" type="button" data-ne="${esc(n.id)}" aria-label="Notu düzenle" title="Düzenle">${svg(IC.edit)}</button><button class="ib" type="button" data-nd="${esc(n.id)}" aria-label="Notu sil" title="Sil">${svg(IC.del)}</button></header>
-      <p>${esc(n.metin)}</p></li>`).join('')}</ul>` : '<p class="none">Bu klasörde henüz not yok. İlk notunu yukarıya yaz.</p>';
+      ${f.bitti ? '' : `<button class="ib" type="button" data-ne="${esc(n.id)}" aria-label="Notu düzenle" title="Düzenle">${svg(IC.edit)}</button><button class="ib" type="button" data-nd="${esc(n.id)}" aria-label="Notu sil" title="Sil">${svg(IC.del)}</button>`}</header>
+      <p>${esc(n.metin)}</p></li>`).join('')}</ul>` : `<p class="none">${f.bitti ? 'Bu klasöre not yazılmamış.' : 'Bu klasörde henüz not yok. İlk notunu yukarıya yaz.'}</p>`;
 }
 function addNote() {
   const t = $('#nText').value.trim(); if (!t || !cur) { $('#nText').focus(); return; }
@@ -496,7 +533,7 @@ function start() {
     if (ch.length || first) render();
   }, e => {
     console.error(e); denied = true; setConn('Bağlantı hatası', true);
-    $('#nHead').hidden = $('#compose').hidden = true; show('folders');
+    $('#nHead').hidden = $('#state').hidden = $('#compose').hidden = $('#archOpen').hidden = true; show('folders');
     $('#folds').innerHTML = /permission-denied/.test(e.code)
       ? `<p class="none"><b>Bu hesabın yetkisi yok</b>${esc(user?.email)} atölye veritabanında yetkili değil. Doğru hesapla gir ya da yöneticiden yetki iste.</p>`
       : `<p class="none"><b>Kayıtlar açılamadı</b>Sayfayı yenileyip tekrar dene.</p>`;
@@ -508,12 +545,16 @@ function start() {
     $('#me').textContent = nameOf(user?.email); if (ready) render();
   }, () => { }));
 }
-function stop() { unsub.forEach(u => u()); unsub = []; docs.clear(); cur = null; ready = false; for (const k in drafts) delete drafts[k]; $('#nText').value = ''; if ($('#dlg').open) $('#dlg').close(); }
+function stop() { unsub.forEach(u => u()); unsub = []; docs.clear(); cur = null; arch = false; ready = false; for (const k in drafts) delete drafts[k]; $('#nText').value = ''; if ($('#dlg').open) $('#dlg').close(); }
 
 /* ---------- olaylar ---------- */
 $('#newFold').onclick = () => { if (ready) foldDialog(); };
 $('#editFold').onclick = () => docs.has(cur) && foldDialog(docs.get(cur));
 $('#back').onclick = () => show('folders');
+$('#archOpen').onclick = () => setArch(true);
+$('#archBack').onclick = () => setArch(false);
+$('#per').onchange = () => { if (!denied) renderFolds(); };
+$('#state').onclick = e => { const b = e.target.closest('[data-done]'), f = docs.get(cur); if (b && f) setDone(f, b.dataset.done === '1'); };
 $('#q').oninput = () => { if (!denied) renderFolds(); };
 $('#folds').onclick = e => { const b = e.target.closest('[data-f]'); if (b) openFold(b.dataset.f); };
 $('#compose').onsubmit = e => { e.preventDefault(); addNote(); };
