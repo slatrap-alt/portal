@@ -99,8 +99,10 @@ function form(){
 const keep=()=>{hist.push(JSON.stringify(S));if(hist.length>30)hist.shift()};
 const redo=()=>{form();store();render()};
 
-/* Çizim: 112 birim genişlik, A4 oranında sayfalar */
-const U=15,W=112,H=158,K='#111',B='#0b4fa8',R='#b3261e',pt=.139;
+/* Çizim: 112 birim genişlik. Kapaklar tek sayfaya sığdırılır: önce çizimler küçülür ve sıkı dizilir,
+   sonra sayfa uzar, sonra sayfa genişler. Hiçbiri yetmezse A4 oranında birden fazla sayfa olur. */
+let W=112,H=158;
+const U=15,K='#111',B='#0b4fa8',R='#b3261e',pt=.139;
 const mc=document.createElement('canvas').getContext('2d');
 const font=(z,w)=>`${w} ${z*pt*U}px Inter, Arial, sans-serif`;
 const tw=(s,z,w=700)=>{mc.font=font(z,w);return mc.measureText(s).width/U};
@@ -135,44 +137,62 @@ function build(){
     if(!b||!e||!n){bad++;return}
     ok.push({b,e,n,g:d.g,name:up(d.name.trim()||'Kapak'),from:no+1,to:no+=n})});
   if(!ok.length)return{bad,no,pgs:[]};
-  const k=Math.min(77/Math.max(...ok.map(d=>d.e)),60/Math.max(...ok.map(d=>d.b)));
-  const cells=[];
-  for(const d of ok){const one=(l)=>{const w=d.e*k,h=d.b*k,lab=tw(l,16),
-      left=h>20?6:Math.max(8,3.4+tw(`${fmt(d.b)} ${S.unit}`,17)+.6);
-      cells.push({...d,label:l,w,h,left,cw:left+Math.max(w,lab,tw(`EN ${fmt(d.e)} ${S.unit}`,17))})};
-    if(d.n<=2)for(let i=0;i<d.n;i++)one(`${d.from+i}. ${d.name}`+(i?` (${d.from} ile aynı)`:''));
-    else one(`${d.from}-${d.to}. ${d.name} (${d.n} adet)`)}
-  const rows=[];let r=null,x=0;
-  for(const c of cells){if(!r||x+c.cw>W-6){r=[];rows.push(r);x=6}c.x=x+c.left;r.push(c);x+=c.cw+8}
+  const cell=(d,l)=>({...d,label:l,lab:tw(l,16),be:3.4+tw(`${fmt(d.b)} ${S.unit}`,17)+.6,ew:tw(`EN ${fmt(d.e)} ${S.unit}`,17)});
+  const sep=ok.flatMap(d=>d.n<=2?Array.from({length:d.n},(_,i)=>cell(d,`${d.from+i}. ${d.name}`+(i?` (${d.from} ile aynı)`:''))):[cell(d,`${d.from}-${d.to}. ${d.name} (${d.n} adet)`)]);
+  const one=ok.map(d=>cell(d,d.n>1?`${d.from}-${d.to}. ${d.name} (${d.n} adet)`:`${d.from}. ${d.name}`));
+  const me=Math.max(...ok.map(d=>d.e)),mb=Math.max(...ok.map(d=>d.b)),ms=Math.min(...ok.map(d=>Math.min(d.b,d.e)));
+  const note=[`Toplam ${no} parça. Yazılış sırası: BOY × EN. Çizimler aynı ölçektedir.`];
+  const wrap=()=>{const L=note.slice();if(S.note.trim()){let l='Not:';for(const w of S.note.trim().split(/\s+/)){if(tw(l+' '+w,14,700)>W-14){L.push(l);l=w}else l+=' '+w}L.push(l)}return L};
+  const GAP=14;
+  /* Raflara diz. tight: uzunlar önce, kısa kapaklar uzunların yanına üst üste */
+  function shelves(cs,k,tight){
+    const z=cs.map(c=>{const w=c.e*k,h=c.b*k,left=h>20?6:Math.max(8,c.be);return{...c,w,h,left,cw:left+Math.max(w,c.lab,c.ew),ch:Math.max(6,h)+GAP}});
+    if(tight)z.sort((a,b)=>b.ch-a.ch);
+    const R=[],max=W-12,g=tight?4:8;
+    for(const c of z){let done=false;
+      for(const q of tight?R:R.slice(-1)){
+        if(tight)for(const o of q.cols)if(o.h+c.ch<=q.h+.01&&q.w-o.w+Math.max(o.w,c.cw)<=max){q.w+=Math.max(o.w,c.cw)-o.w;o.w=Math.max(o.w,c.cw);c.dy=o.h;o.h+=c.ch;o.it.push(c);done=true;break}
+        if(!done&&q.w+g+c.cw<=max&&(!tight||c.ch<=q.h+.01)){c.dy=0;q.cols.push({w:c.cw,h:c.ch,it:[c]});q.w+=g+c.cw;q.h=Math.max(q.h,c.ch);done=true}
+        if(done)break}
+      if(!done){c.dy=0;R.push({w:c.cw,h:c.ch,cols:[{w:c.cw,h:c.ch,it:[c]}]})}}
+    for(const q of R){let x=6;for(const o of q.cols){for(const c of o.it)c.x=x+c.left;x+=o.w+g}}
+    return R}
+  const top=15.5,tail=()=>4.8+5.1*ok.length+3.4+3*wrap().length+2;
+  function pick(){
+    const tries=[[1,1.41,sep,0,.6],[1,1.41,sep,1,.5],[1,1.41,one,1,.3],[1,1.8,one,1,.3],[1.25,1.41,one,1,.25],[1.25,1.8,one,1,.25],[1.5,1.6,one,1,.2],[1.8,1.5,one,1,.2]];
+    for(const [z,ratio,cs,t,low] of tries){W=112*z;H=W*ratio;const km=Math.min((W-35)/me,60*z/mb);
+      for(let f=1;f>=low-.001;f-=.04){const k=km*f;if(f<1&&ms*k<1.5)break;
+        const q=shelves(cs,k,t);if(top+q.reduce((a,x)=>a+x.h,0)+tail()<=H)return q}}
+    W=168;H=237;return shelves(one,Math.min(133/me,90/mb)*.4,1)}
+  const rows=pick();
   const gs=new Set(ok.map(d=>d.g)),g=gs.size>1?'':[...gs][0];
   const sub={boy:'Çizgiler BOY yönünde (dikey). Parçaları döndürmeyin.',en:'Çizgiler EN yönünde (yatay). Parçaları döndürmeyin.',yok:'Boy ve en ölçülerini karıştırmayın.','':'Çizgi yönü kapağa göre değişir, şemaya bakın. Döndürmeyin.'}[g];
   const pgs=[];let p,y;
-  const page=()=>{p=[];pgs.push(p);y=15.5;p.push(c=>{T(c,6,6,up(S.title.trim()||'Kapak kesim listesi'),27,K,'left',700,62);const g=$('logo');if(g.complete&&g.naturalWidth)c.drawImage(g,72*U,2.4*U,34*U,34*U*129/604);T(c,6,11.4,sub,17,R,'left',700,90)})};
-  const need=h=>{if(y+h>H-5){page();return true}};
+  const page=()=>{p=[];pgs.push(p);y=15.5;p.push(c=>{T(c,6,6,up(S.title.trim()||'Kapak kesim listesi'),27,K,'left',700,W-50);const g=$('logo');if(g.complete&&g.naturalWidth)c.drawImage(g,(W-40)*U,2.4*U,34*U,34*U*129/604);T(c,6,11.4,sub,17,R,'left',700,W-22)})};
+  const need=h=>{if(y+h>H+.01){page();return true}};
   page();
-  for(const r of rows){const h=Math.max(6,...r.map(c=>c.h));need(h+12);const t=y+6;for(const d of r)p.push(c=>door(c,d.x,t,d.w,d.h,d));y+=h+14}
+  for(const q of rows){need(q.h);const t=y+6;for(const o of q.cols)for(const d of o.it)p.push(c=>door(c,d.x,t+d.dy,d.w,d.h,d));y+=q.h}
   const o=S.unit==='cm'?['mm',10]:['cm',.1],mix=!g;
-  const X=mix?[13,32,50,66,80,97]:[13,36,58,78,96];
-  const head=()=>{const t=y+2.4;p.push(c=>{c.fillStyle='#222';c.fillRect(6*U,(t-2.4)*U,100*U,4.8*U);
+  const X=mix?[13,32,50,66,80,97]:[13,36,58,78,96];X.forEach((v,i)=>X[i]=v*W/112);
+  const head=()=>{const t=y+2.4;p.push(c=>{c.fillStyle='#222';c.fillRect(6*U,(t-2.4)*U,(W-12)*U,4.8*U);
     const h=['PARÇA',g==='boy'?'BOY (çizgi yönü)':'BOY',g==='en'?'EN (çizgi yönü)':'EN','ADET'];if(mix)h.push('ÇİZGİ');h.push(`${o[0]} (boy × en)`);
     h.forEach((s,i)=>T(c,X[i],t,s,13,'#fff'))});y+=4.8};
-  need(4.8+5*Math.min(ok.length,6));head();
+  need(4.8+5.1*Math.min(ok.length,6));head();
   for(const d of ok){if(need(5))head();const t=y+2.6;
     const v=[d.n>1?`${d.from}-${d.to}`:`${d.from}`,`${fmt(d.b)} ${S.unit}`,`${fmt(d.e)} ${S.unit}`,`${d.n}`];if(mix)v.push({boy:'BOY',en:'EN',yok:'YOK'}[d.g]);v.push(`${fmt(d.b*o[1])} × ${fmt(d.e*o[1])}`);
-    p.push(c=>{v.forEach((s,i)=>T(c,X[i],t,s,16,[K,R,B][i]||K,'center',700,19));L(c,6,t+2.5,106,t+2.5,'#999',.12)});y+=5.1}
-  const lines=[`Toplam ${no} parça. Yazılış sırası: BOY × EN. Çizimler aynı ölçektedir.`];
-  if(S.note.trim()){let l='Not:';for(const w of S.note.trim().split(/\s+/)){if(tw(l+' '+w,14,700)>98){lines.push(l);l=w}else l+=' '+w}lines.push(l)}
-  need(3+lines.length*3);y+=3.4;
-  lines.forEach((s,i)=>{const t=y;p.push(c=>T(c,6,t,s,14,K,'left',i?700:400,100));y+=3});
+    p.push(c=>{v.forEach((s,i)=>T(c,X[i],t,s,16,[K,R,B][i]||K,'center',700,19));L(c,6,t+2.5,W-6,t+2.5,'#999',.12)});y+=5.1}
+  const lines=wrap();
+  need(3.4+lines.length*3);y+=3.4;
+  lines.forEach((s,i)=>{const t=y;p.push(c=>T(c,6,t,s,14,K,'left',i?700:400,W-12));y+=3});
   return{bad,no,pgs,end:y+2};
 }
 function render(){
   const {bad,no,pgs,end}=build();
   pages=pgs.map((p,i)=>{const c=document.createElement('canvas');c.width=W*U;c.height=Math.ceil((pgs.length>1?H:end)*U);const x=c.getContext('2d');
-    x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);p.forEach(f=>f(x));if(pgs.length>1)T(x,106,11.6,`${i+1}/${pgs.length}`,17,K,'right');return c});
+    x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);p.forEach(f=>f(x));if(pgs.length>1)T(x,W-6,11.6,`${i+1}/${pgs.length}`,17,K,'right');return c});
   $('out').innerHTML=pages.map((c,i)=>`<img alt="Kesim şeması, sayfa ${i+1}" src="${c.toDataURL()}">`).join('');
   $('png').disabled=$('pdf').disabled=!pages.length||bad>0;
-  $('msg').textContent=bad?`${bad} satırda boy, en ya da adet eksik veya hatalı. Düzeltmeden kayıt açılmaz.`:no?`Toplam ${no} parça.`:'Başlamak için kapak ekle.';
+  $('msg').textContent=bad?`${bad} satırda boy, en ya da adet eksik veya hatalı. Düzeltmeden kayıt açılmaz.`:no?`Toplam ${no} parça`+(pgs.length>1?`, ${pgs.length} sayfa (tek sayfaya okunur şekilde sığmadı).`:', tek sayfa.'):'Başlamak için kapak ekle.';
 }
 const soon=()=>{store();clearTimeout(timer);timer=setTimeout(render,250)};
 
@@ -195,7 +215,7 @@ function pdf(){
   add('%PDF-1.4\n');const N=pages.length;
   obj(1,['<</Type/Catalog/Pages 2 0 R>>']);
   obj(2,[`<</Type/Pages/Count ${N}/Kids[${pages.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`]);
-  pages.forEach((c,i)=>{const a=3+i*3,j=bytes(c.toDataURL('image/jpeg',.95)),h=(595*c.height/c.width).toFixed(2),s=`q 595 0 0 ${h} 0 ${(842-h).toFixed(2)} cm /I Do Q`;
+  pages.forEach((c,i)=>{const a=3+i*3,j=bytes(c.toDataURL('image/jpeg',.95)),f=Math.min(595/c.width,842/c.height),w=(c.width*f).toFixed(2),h=(c.height*f).toFixed(2),s=`q ${w} 0 0 ${h} ${((595-w)/2).toFixed(2)} ${(842-h).toFixed(2)} cm /I Do Q`;
     obj(a,[`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${a+2} 0 R>>>>/Contents ${a+1} 0 R>>`]);
     obj(a+1,[`<</Length ${s.length}>>\nstream\n${s}\nendstream`]);
     obj(a+2,[`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`,j,'\nendstream'])});
