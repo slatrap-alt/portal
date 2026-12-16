@@ -4,7 +4,7 @@
    - Yazı tipleri: kayıttan.
    - Firebase ve diğer sitelere hiç dokunmaz; bulut verisi her zaman canlı gelir.
    Yeni sürüm yayınlarken VERSION'u artırmak yeterli. */
-var VERSION = 'v4';
+var VERSION = 'v5';
 var CACHE = 'acanlar-portal-' + VERSION;
 var FONT_CACHE = 'acanlar-fonts-v1';
 
@@ -12,7 +12,11 @@ var SHELL = [
   './',
   './manifest.webmanifest',
   './icons/icon-192.png',
-  './icons/icon-512.png',
+  './icons/portal-32.png',
+  './icons/portal-48.png',
+  './icons/portal-192.png',
+  './icons/portal-512.png',
+  './icons/portal-apple-180.png',
   './icons/apple-touch-icon.png'
 ];
 /* Portal içindeki uygulamalar: ilk kurulumda arka planda kaydedilir, böylece hiç açılmamış olsalar da internetsiz açılırlar. */
