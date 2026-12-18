@@ -342,6 +342,28 @@ kbd{font:600 10.5px/1 "JetBrains Mono",ui-monospace,monospace;padding:5px 7px;bo
 .lite .spot,.lite .cx,.lite .cy,.lite .ring{display:none}
 .lite .tile{transform:none!important}
 .lite .tile::before,.lite .tile::after{display:none}
+/* ---------- Kartlarda canlı göstergeler ---------- */
+.live{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.live:empty{display:none}
+.lv{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;line-height:1.2;padding:4px 9px;border-radius:99px;border:1px solid var(--line);background:var(--glass);color:var(--muted);white-space:nowrap;animation:lvIn .35s ease both}
+.lv i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.lv.red{color:#f07a6c;border-color:color-mix(in srgb,#e8383a 35%,transparent);background:color-mix(in srgb,#e8383a 11%,transparent)}
+.lv.amber{color:#e6b45a;border-color:color-mix(in srgb,#e0a030 35%,transparent);background:color-mix(in srgb,#e0a030 10%,transparent)}
+.lv.ok{color:#6fb57a;border-color:color-mix(in srgb,#6fb57a 35%,transparent);background:color-mix(in srgb,#6fb57a 10%,transparent)}
+.lv.red i{animation:lvPulse 1.8s ease-in-out infinite}
+:root[data-theme="light"] .lv.red{color:#b4232a}
+:root[data-theme="light"] .lv.amber{color:#94600f}
+:root[data-theme="light"] .lv.ok{color:#2f7a3d}
+.feat .lv{font-size:12.5px;padding:6px 11px}
+.lv{max-width:100%;min-width:0}
+@media (max-width:760px){.lv{white-space:normal;text-align:left}}
+.tile.has-live .chips{display:none}
+@keyframes lvIn{from{opacity:0;transform:translateY(3px)}}
+@keyframes lvPulse{50%{opacity:.35}}
+.hud{opacity:1}
+.hud.on{color:#6fb57a}
+.hud.err{color:#e6b45a}
+.lite .lv,.lite .lv.red i{animation:none}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
@@ -870,7 +892,7 @@ $('tlForm').onsubmit=function(e){
   </section>
 
   <footer class="foot">
-    <span>© 2026 MESUT ACAN · ACANLAR MOBİLYA DEKORASYON<span class="hud" id="hud" aria-hidden="true">X 0000 · Y 0000</span></span>
+    <span>© 2026 MESUT ACAN · ACANLAR MOBİLYA DEKORASYON<span class="hud" id="hud" role="status" aria-live="polite">Canlı veriler için buluta bağlan</span></span>
     <span class="hints">
       <span><kbd>1</kbd>–<kbd>0</kbd> hızlı açılış</span>
       <span><kbd>Ctrl</kbd><kbd>K</kbd> arama</span>
@@ -1228,7 +1250,6 @@ function ptrLoop(){
       hot.style.setProperty('--ry',((lx/r.width-.5)*k).toFixed(2)+'deg');
     }
   }
-  hud.textContent='X '+pad(px,4)+' · Y '+pad(py,4);
   if(Math.abs(px-sx)>.5||Math.abs(py-sy)>.5)ptrRaf=requestAnimationFrame(ptrLoop);
 }
 
@@ -1723,6 +1744,213 @@ var bootDay=D.dateKey();setInterval(function(){if(open&&D.dateKey()!==bootDay){l
 window.AcanlarTV={open:show,close:hide,toggle:function(){open?hide():show()}};
 var tvb=document.getElementById('tvOpen');if(tvb)tvb.addEventListener('click',show);
 if(/[?&]tv=1\b/.test(location.search)||location.hash==='#tv')show();
+})();
+</script>
+<script id="acanlar-live-js">
+/* ==========================================================
+   Kartlarda canlı göstergeler — SADECE OKUR, hiçbir şeyi değiştirmez.
+   Hesaplar Yönetici Merkezi ile aynı kurallardır; iki ekranda rakamlar aynı çıkar.
+   ========================================================== */
+(function(){
+'use strict';
+var D=window.AcanlarToday; if(!D) return;
+var grid=document.getElementById('bento'), hud=document.getElementById('hud');
+if(!grid) return;
+
+var S={files:null,ledger:undefined,cards:null,lots:null,cut:null,pq:null,mq:null};
+var stops=[], uidOn=null, lastAt=0, errs={}, queued=0;
+
+/* ---------- yardımcılar ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function arr(v){return Array.isArray(v)?v:[]}
+function num(v){return Number(v)||0}
+function sum(a,f){return a.reduce(function(s,x){return s+num(f(x))},0)}
+var DAY=864e5;
+function sod(d){var x=new Date(d);x.setHours(0,0,0,0);return x}
+function parseDate(v){
+  if(!v)return null;if(v instanceof Date)return isNaN(v)?null:v;
+  if(typeof v.toDate==='function'){var a=v.toDate();return isNaN(a)?null:a}
+  if(typeof v==='object'&&isFinite(Number(v.seconds)))return new Date(Number(v.seconds)*1000);
+  if(typeof v==='number'){var b=new Date(v);return isNaN(b)?null:b}
+  var s=String(v).trim(),m;if(!s)return null;
+  if((m=s.match(/^(\d{4})-(\d{2})-(\d{2})/)))return new Date(+m[1],+m[2]-1,+m[3]);
+  if((m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)))return new Date(+m[3],+m[2]-1,+m[1]);
+  var c=new Date(s);return isNaN(c)?null:c;
+}
+var fmtFull=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0});
+var fmtShort=new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1});
+function money(v){v=Math.round(v);return Math.abs(v)>=1e7?'₺'+fmtShort.format(v/1e6)+' milyon':'₺'+fmtFull.format(v)}
+function ago(t){if(!t)return '';var m=Math.round((Date.now()-t)/6e4);if(m<2)return 'az önce';if(m<60)return m+' dk önce';var h=Math.round(m/60);if(h<24)return h+' sa önce';var d=Math.round(h/24);return d===1?'dün':d+' gün önce'}
+function tms(v){var d=parseDate(v);return d?+d:0}
+
+/* ---------- Yönetim ile aynı alan hesapları ---------- */
+function paid(f){return sum(arr(f.payments),function(p){return Math.max(0,num(p.amount))})}
+function openPlans(f){
+  var total=paid(f),bal=Math.max(0,num(f.price)-total);if(bal<=0)return[];
+  var p=total,rem=bal,out=[];
+  arr(f.paymentPlan).map(function(x){return{amount:Math.max(0,num(x.amount)),date:parseDate(x.date)}})
+    .sort(function(a,b){return (a.date?+a.date:9e15)-(b.date?+b.date:9e15)})
+    .forEach(function(x){var cov=Math.min(p,x.amount);p-=cov;var un=Math.min(rem,x.amount-cov);if(un>0){out.push({amount:un,date:x.date});rem-=un}});
+  if(rem>0.5)out.push({amount:rem,date:null});
+  return out;
+}
+function sSigned(m){var a=Math.max(0,num(m.amount));if(m.type==='payment'||m.type==='credit')return -a;if(m.type==='opening'||m.type==='adjustment')return m.direction==='credit'?-a:a;return a}
+function supplierDebt(){
+  var L=S.ledger;if(!L||!S.files)return null;
+  var sups=arr(L.suppliers),mv=[];
+  S.files.forEach(function(c){
+    if(!c||c.deleted)return;
+    [['expenses','purchase'],['payments','payment']].forEach(function(k){
+      arr(c[k[0]]).forEach(function(e){if(!e||!e.id||!e.supplierId)return;var a=Math.max(0,num(e.amount));if(a>0)mv.push({supplierId:String(e.supplierId),type:k[1],amount:a})});
+    });
+  });
+  arr(L.movements).forEach(function(m){if(m&&m.supplierId&&num(m.amount)>0)mv.push(m)});
+  var total=0,debtors=0;
+  sups.forEach(function(s){var b=0;mv.forEach(function(m){if(String(m.supplierId)===String(s.id))b+=sSigned(m)});if(b>0.004){total+=b;debtors++}});
+  return {total:total,debtors:debtors,count:sups.length};
+}
+function manualTotal(q){var d=q.data||q;var sub=arr(d.rows).filter(function(r){return r.optional!==true}).reduce(function(a,r){return a+num(r.qty)*num(r.price)},0);var net=Math.max(0,sub-Math.max(0,num(d.discount)));return d.vat==='excluded'?net+net*num(d.vatRate)/100:net}
+function qTime(q){var v=q.createdAt||q.updatedAt||q.quoteDate||q.date||(q.data&&(q.data.createdAt||q.data.date))||0;return typeof v==='number'?v:tms(v)}
+function sameMonth(t,now){if(!t)return false;var d=new Date(t);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()}
+
+/* ---------- göstergeleri hesapla ---------- */
+function badge(tone,text){return {tone:tone,text:text}}
+function compute(){
+  var out={}, now=new Date(), t0=sod(now), wk=new Date(+t0+7*DAY), today=D.dateKey();
+  function add(id,b){(out[id]=out[id]||[]).push(b)}
+  var crit=0,warn=0; /* Yönetim kartındaki toplam */
+
+  /* İş listesi (cihaz + bulut) — bugünün işleri paneliyle aynı kural */
+  if(D.hasData()){
+    var tasks=D.tasks(), late=tasks.filter(function(t){return !t.done&&t.due<today}).length;
+    var tday=tasks.filter(function(t){return !t.done&&t.due===today}).length;
+    if(late){add('kesim',badge('red',late+' iş gecikmede'));crit+=late}
+    if(tday)add('kesim',badge('amber','Bugün '+tday+' iş'));
+    if(!late&&!tday)add('kesim',badge('ok','Bugün iş yok'));
+  }
+
+  if(S.files){
+    var live=S.files.filter(function(f){return !f.deleted});
+    var offers=live.filter(function(f){return f.state==='Teklif'});
+    var active=live.filter(function(f){return f.state==='Üretimde'});
+    var orders=active.concat(live.filter(function(f){return f.state==='Tamamlandı'}));
+    if(active.length)add('kesim',badge('','Üretimde '+active.length+' iş'));
+    var lateDel=active.filter(function(f){var d=parseDate(f.delivery);return d&&d<t0}).length;
+    if(lateDel){add('kesim',badge('red',lateDel+' teslim gecikti'));crit+=lateDel}
+    /* Müşteri dosyalarında durumu "Teklif" olanlar = cevap bekleyen teklif */
+    if(offers.length){add('teklif',badge('amber',offers.length+' teklif cevap bekliyor'));warn+=offers.length}
+    else add('teklif',badge('ok','Bekleyen teklif yok'));
+    var recs=[];orders.forEach(function(f){recs=recs.concat(openPlans(f))});
+    var od=recs.filter(function(r){return r.date&&r.date<t0}), odSum=sum(od,function(r){return r.amount});
+    var dw=sum(recs.filter(function(r){return r.date&&r.date>=t0&&r.date<=wk}),function(r){return r.amount});
+    if(od.length){add('yonetim',badge('red',money(odSum)+' vadesi geçmiş alacak'));crit+=od.length}
+    if(dw>0){add('yonetim',badge('amber',money(dw)+' tahsilat bu hafta'));warn++}
+    if(offers.length)add('yonetim',badge('amber',offers.length+' teklif bekliyor'));
+  }
+
+  if(S.mq){
+    var mqm=S.mq.filter(function(q){return sameMonth(qTime(q),now)});
+    if(mqm.length)add('teklif',badge('','Bu ay '+mqm.length+' teklif · '+money(sum(mqm,manualTotal))));
+  }
+  if(S.pq){
+    var pqm=S.pq.filter(function(q){return sameMonth(qTime(q),now)});
+    add('fiyat',badge(pqm.length?'':'ok',pqm.length?'Bu ay '+pqm.length+' hesap · '+money(sum(pqm,function(q){return q.total})):'Bu ay hesap yok'));
+  }
+
+  if(S.cards&&S.lots){
+    var qty=function(c){return sum(S.lots.filter(function(l){return String(l.cardId)===String(c.id)}),function(l){return Math.max(0,num(l.remaining))})};
+    var critical=S.cards.filter(function(c){return num(c.min)>0&&qty(c)<=num(c.min)});
+    var total=sum(S.lots,function(l){return Math.max(0,num(l.remaining))});
+    if(critical.length){
+      add('plaka',badge('red',critical.length+' kritik malzeme'));
+      add('yonetim',badge('red',critical.length+' kritik stok'));crit+=critical.length;
+    }else if(S.cards.length)add('plaka',badge('ok','Stok seviyeleri normal'));
+    if(total)add('plaka',badge('',fmtFull.format(Math.round(total))+' plaka stokta'));
+  }
+
+  var sd=supplierDebt();
+  if(sd){
+    if(sd.total>0.5)add('cari',badge('amber',money(sd.total)+' borç'));
+    else add('cari',badge('ok','Tedarikçi borcu yok'));
+    if(sd.debtors)add('cari',badge('',sd.debtors+' tedarikçiye borç var'));
+  }
+
+  if(S.cut){
+    var lists=S.cut.filter(function(x){return x.app==='acanlar-kesim-listesi'});
+    if(lists.length){
+      var last=Math.max.apply(null,lists.map(function(x){return tms(x.updatedAt)}));
+      add('kesimlist',badge('',lists.length+' kayıtlı liste'));
+      if(last)add('kesimlist',badge('','Son kayıt '+ago(last)));
+    }
+  }
+
+  if(out.yonetim||S.files||S.cards){
+    if(!crit&&!warn)(out.yonetim=out.yonetim||[]).unshift(badge('ok','Acil konu yok'));
+  }
+  return out;
+}
+
+/* ---------- kartlara yaz ---------- */
+function paint(){
+  queued=0;
+  var data=compute();
+  Array.prototype.forEach.call(grid.querySelectorAll('.tile'),function(el){
+    var id=el.dataset.id, list=data[id]||[], body=el.querySelector('.t-body');if(!body)return;
+    var box=body.querySelector('[data-live]');
+    if(!box){box=document.createElement('div');box.className='live';box.setAttribute('data-live','');var ch=body.querySelector('.chips');body.insertBefore(box,ch||null)}
+    var R={red:0,amber:1,'':2,ok:3};list=list.slice().sort(function(a,b){return R[a.tone]-R[b.tone]});
+    var max=el.classList.contains('feat')?5:el.classList.contains('wide')?4:3;
+    var html=list.slice(0,max).map(function(b){return '<span class="lv'+(b.tone?' '+b.tone:'')+'"><i></i>'+esc(b.text)+'</span>'}).join('');
+    if(box.innerHTML!==html)box.innerHTML=html;
+    el.classList.toggle('has-live',!!list.length);
+    /* ekran okuyucu: kartın adına durumu ekle */
+    var lbl=(el.getAttribute('aria-label')||'').split(' · Durum: ')[0];
+    if(lbl)el.setAttribute('aria-label',lbl+(list.length?' · Durum: '+list.slice(0,max).map(function(b){return b.text}).join(', '):''));
+  });
+  paintHud();
+}
+function schedule(){if(!queued){queued=1;(window.requestAnimationFrame||setTimeout)(paint)}}
+
+function paintHud(){
+  if(!hud)return;
+  var bad=Object.keys(errs).length;
+  hud.classList.toggle('on',!!uidOn&&!!lastAt&&!bad);
+  hud.classList.toggle('err',!!uidOn&&!!bad);
+  if(!uidOn)hud.textContent=D.hasData()?'İş listesi bu cihazdan · diğer rakamlar için buluta bağlan':'Canlı veriler için buluta bağlan';
+  else if(!lastAt)hud.textContent='● Canlı veriler alınıyor…';
+  else hud.textContent='● Canlı · '+new Date(lastAt).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+(bad?' · '+bad+' kaynak okunamadı':'');
+}
+
+/* ---------- bulut dinleyicileri (salt okuma) ---------- */
+function stop(){stops.forEach(function(f){try{f()}catch(e){}});stops=[];uidOn=null;errs={};lastAt=0;
+  S={files:null,ledger:undefined,cards:null,lots:null,cut:null,pq:null,mq:null}}
+function on(ref,key,fn){
+  stops.push(ref.onSnapshot(function(s){fn(s);delete errs[key];lastAt=Date.now();schedule()},
+    function(e){errs[key]=1;try{console.warn('canlı gösterge',key,e&&e.code)}catch(x){}schedule()}));
+}
+function start(uid){
+  if(uidOn===uid)return;stop();uidOn=uid;
+  var db=firebase.firestore();
+  var files=db.collection('acanlar_customer_beta_v2').doc(uid).collection('files');
+  on(files,'files',function(s){S.files=s.docs.filter(function(d){var x=d.data()||{};return d.id!=='__supplier_ledger_v1'&&x._recordType!=='supplierLedger'}).map(function(d){var x=d.data();x.id=d.id;return x})});
+  on(files.doc('__supplier_ledger_v1'),'ledger',function(s){S.ledger=s.exists?s.data():null});
+  on(db.collection('acanlar_stock_cards').doc(uid),'cards',function(s){S.cards=s.exists&&Array.isArray(s.data().items)?s.data().items:[]});
+  on(db.collection('acanlar_stock_lots').doc(uid),'lots',function(s){S.lots=s.exists&&Array.isArray(s.data().items)?s.data().items:[]});
+  on(db.collection('acanlar_cut_projects').doc(uid).collection('items'),'cut',function(s){S.cut=s.docs.map(function(d){return d.data()}).filter(function(x){return !x.deleted})});
+  on(db.collection('acanlar_fiyat_v2').doc(uid).collection('quotes'),'pq',function(s){S.pq=s.docs.map(function(d){return d.data()}).filter(function(x){return !x.deleted})});
+  on(db.collection('acanlar_fiyat_v2').doc(uid).collection('manual_quotes'),'mq',function(s){S.mq=s.docs.map(function(d){return d.data()}).filter(function(x){return !x.deleted})});
+}
+function sync(){
+  var fb=window.firebase, u=fb&&fb.auth&&fb.apps&&fb.apps.length?fb.auth().currentUser:null;
+  if(!u){if(uidOn)stop();schedule();return}
+  if(fb.firestore)start(u.uid);
+  schedule();
+}
+D.onChange(sync);
+sync();
+/* gün dönünce ve "x dk önce" yazıları için dakikada bir tazele */
+setInterval(schedule,60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)schedule()});
 })();
 </script>
 </body>
