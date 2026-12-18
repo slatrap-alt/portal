@@ -627,6 +627,17 @@ kbd{font:600 10.5px/1 "JetBrains Mono",ui-monospace,monospace;padding:5px 7px;bo
     <small>Portal iş listeni sadece okur, hiçbir şeyi değiştirmez. Bu tarayıcıda bir kere giriş yapman yeterli.</small>
   </form>
 </dialog>
+<dialog class="tlogin" id="atolyeLogin" aria-labelledby="alTitle">
+  <form id="alForm" novalidate>
+    <h2 id="alTitle">Atölye hesabına bağlan</h2>
+    <p>Alışveriş listesi Atölye Notları’nda duruyor. Orada kullandığın e-posta ve şifreyle giriş yap.</p>
+    <label>E-posta<input id="alEmail" type="email" inputmode="email" autocomplete="username" placeholder="ornek@acanlar.com" required></label>
+    <label class="pw">Şifre<input id="alPass" type="password" autocomplete="current-password" placeholder="Şifren" required></label>
+    <p class="err" id="alErr" role="alert" hidden></p>
+    <div class="acts"><button type="button" class="no" id="alCancel">Vazgeç</button><button type="submit" class="go" id="alGo">Giriş yap</button></div>
+    <small>Portal alışveriş listesini sadece okur; ekleme ve işaretleme Atölye Notları’ndan yapılır. Bu tarayıcıda bir kere giriş yapman yeterli.</small>
+  </form>
+</dialog>
 <script id="acanlar-today-js">
 (function(){
 'use strict';
@@ -842,7 +853,10 @@ function startCloud(){
   if(cloudStarting) return cloudStarting;
   if(!navigator.onLine) return Promise.reject();
   return cloudStarting=Promise.all([load(base+'firebase-app-compat.js')]).then(function(){return load(base+'firebase-auth-compat.js')}).then(function(){
-    var app=firebase.apps.length?firebase.app():firebase.initializeApp(FB_CONFIG);
+    /* Firestore'u da baştan yükle: atölye (alışveriş listesi) bağlantısı da aynı kütüphaneyi kullanır */
+    return window.firebase.firestore?0:load(base+'firebase-firestore-compat.js');
+  }).then(function(){
+    var app=firebase.apps.some(function(a){return a.name==='[DEFAULT]'})?firebase.app():firebase.initializeApp(FB_CONFIG);
     var stop=null;
     fbState=1;
     firebase.auth(app).onAuthStateChanged(function(u){
@@ -861,6 +875,7 @@ function startCloud(){
 }
 if('requestIdleCallback' in window) requestIdleCallback(startCloud,{timeout:2500}); else setTimeout(startCloud,1200);
 addEventListener('online',function(){if(!fbState)startCloud()});
+window.AcanlarCloud=function(){return startCloud()||Promise.reject()};
 
 /* Giriş penceresi */
 var dlg=$('todayLogin');
@@ -1372,6 +1387,7 @@ var ACTIONS=[
   {id:'act-lite',name:'Hafif mod',desc:'Efektleri azaltır — bilgisayar kasarsa aç / kapat',kw:'performans hafif kasma yavaş hız efekt animasyon',c:'#6b7a72',c2:'#2f3935',icon:'lite',run:toggleLite},
   {id:'act-edit',name:'Kartları düzenle',desc:'Sürükleyip sırala, sık kullanılanı başa sabitle',kw:'düzenle sırala sürükle taşı sabitle pin sıralama yerleşim',c:'#6b7a72',c2:'#2f3935',icon:'edit',run:function(){setEdit(true)}},
   {id:'act-tv',name:'Atölye panosu (TV modu)',desc:'Büyük ekranda dönen görünüm: işler, teslimatlar, kesim sırası',kw:'tv pano ekran televizyon büyük ekran kiosk atölye usta sunum',c:'#6b7a72',c2:'#2f3935',icon:'tv',run:function(){window.AcanlarTV&&AcanlarTV.open()}},
+  {id:'act-atolye',name:'Atölye hesabına bağlan',desc:'Alışveriş listesini portala ve panoya getirir · bağlıysa çıkış yapar',kw:'atölye alışveriş liste hesap giriş bağlan tamir not',c:'#6b7a72',c2:'#2f3935',icon:'tv',run:function(){var A=window.AcanlarAtolye;if(!A)return;A.connected()?A.logout():A.login()}},
   {id:'act-install',name:'Uygulama olarak kur',desc:'Telefona / bilgisayara ana ekran ikonu olarak ekle',kw:'kur yükle install pwa ana ekran ikon uygulama telefon',c:'#6b7a72',c2:'#2f3935',icon:'install',run:install}
 ];
 var cmd=$('#cmd'),q=$('#q'),list=$('#qlist'),results=[],active=0,lastFocus=null;
@@ -1608,6 +1624,22 @@ function keyLaunch(a){var r=a.el.getBoundingClientRect();launch(a,r.left+r.width
 .tv-perf .ar.te span{color:#6fa8de;background:rgba(111,168,222,.14)}.tv-perf .ar.mo span{color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent)}
 .tv-perf .ar b{font:600 calc(var(--tvk)*2.6)/1 Fraunces,Georgia,serif}
 .tv-perf .ar small{font-size:calc(var(--tvk)*1.05);color:var(--muted);font-weight:700}
+/* ---------- Pano: Alışveriş ---------- */
+.tv-shopwrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(12px,1.2vw,24px)}
+.tv-sl{min-height:0;display:flex;flex-direction:column}
+.tv-shop{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(64px,5.6vw,112px);gap:clamp(8px,.8vw,16px);align-content:start}
+.tv-shop.wide{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sh{display:flex;align-items:center;gap:clamp(10px,1vw,20px);min-height:0;padding:0 clamp(14px,1.3vw,26px);border-radius:clamp(12px,1vw,20px);border:1px solid var(--line);background:var(--glass)}
+.sh .bx{flex:none;width:clamp(20px,1.6vw,32px);height:clamp(20px,1.6vw,32px);border-radius:8px;border:2px solid color-mix(in srgb,var(--gold) 70%,transparent)}
+.sh .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sh .t b{font-size:calc(var(--tvk)*1.45);font-weight:800;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sh .t small{font-size:calc(var(--tvk)*.85);font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh .m{flex:none;font-size:calc(var(--tvk)*1.1);font-weight:800;padding:5px 12px;border-radius:99px;background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold)}
+.sh.old{border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
+.sh.old .t small::after{content:" · bekliyor";color:var(--gold)}
+.tv-shopwrap .si{grid-template-columns:minmax(0,1fr) auto}
+.tv-sc .nt{margin-top:auto;font-size:calc(var(--tvk)*.8);color:var(--faint);font-weight:600}
+@media (max-width:1100px){.tv-shopwrap{grid-template-columns:1fr}.tv-shop.wide{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* ---------- Pano: ayarlar ---------- */
 .tv-set{position:absolute;z-index:3;right:clamp(20px,3vw,64px);top:calc(clamp(18px,2.4vw,48px) + clamp(54px,6.4vw,140px) + 80px);width:min(360px,90vw);padding:20px 22px;border-radius:18px;border:1px solid var(--line);background:#0e1513;box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:8px}
 .tv-set[hidden]{display:none}
@@ -1663,6 +1695,7 @@ var PANELS=[
   {id:'hafta',name:'Teslimat & Montaj',render:pWeek,live:1},
   {id:'kesim',name:'Kesim Sırası',render:pCuts,empty:function(){return cuts!==null&&!cuts.length&&!localStorage.getItem('kesimListesi.v1')}},
   {id:'stok',name:'Stok',render:pStock,live:1,empty:function(){var r=stockRows();return !!r&&!r.length}},
+  {id:'alisveris',name:'Alışveriş',render:pShop,live:1,empty:function(){var A=AT();if(!A||!A.loaded())return false;var r=stockRows()||[];return !A.todo().length&&!r.some(function(x){return x.min>0&&x.q<=x.min})}},
   {id:'ozet',name:'Haftanın Özeti',render:pPerf,live:1}
 ];
 /* Pano ayarları bu cihazda saklanır (TV'de bir kez ayarlanır) */
@@ -1899,6 +1932,40 @@ function pPerf(){
   return h;
 }
 
+/* Alışveriş listesi (Atölye Notları) + stokta azalanlar */
+function AT(){return window.AcanlarAtolye||null}
+function agoShort(t){if(!t)return '';var m=Math.round((Date.now()-t)/6e4);if(m<60)return Math.max(1,m)+' dk önce';var hh=Math.round(m/60);if(hh<24)return hh+' sa önce';var d=Math.round(hh/24);return d===1?'dün':d+' gün önce'}
+function pShop(){
+  var A=AT(), rows=stockRows(), crit=rows?rows.filter(function(x){return x.min>0&&x.q<=x.min}).sort(function(a,b){return a.q/a.min-b.q/b.min}):[];
+  var todo=A&&A.loaded()?A.todo():null, got=A&&A.loaded()?A.got():[];
+  var got24=got.filter(function(s){return s.alindi_at&&Date.now()-s.alindi_at<864e5}).length;
+  var h='<div class="tv-h"><h2>Alışveriş listesi</h2>';
+  if(todo)h+=(todo.length?'<span class="c gold">'+todo.length+' ürün alınacak</span>':'<span class="c ok">Liste boş</span>')+(got24?'<span class="c ok">Son 24 saatte '+got24+' ürün alındı</span>':'');
+  if(crit.length)h+='<span class="c red">'+crit.length+' malzeme stokta azaldı</span>';
+  h+='</div>';
+  var left;
+  if(!A||!A.connected()){
+    left='<div class="tv-empty"><div><b>Atölye hesabı bağlı değil</b>Alışveriş listesi Atölye Notları’nda. Görmek için atölye hesabınla bir kere giriş yap.<br><button type="button" class="tv-btn" data-tv="atolye-login">🛒 Atölye hesabına bağlan</button></div></div>';
+  }else if(A.error()){
+    left='<div class="tv-empty"><div><b>Liste okunamadı</b>'+(/permission/.test(A.error())?'Bu hesabın atölye listesini okuma izni yok.':'Bağlantını kontrol et; pano kendini yeniler.')+'</div></div>';
+  }else if(!todo){left=loading()}
+  else if(!todo.length){left='<div class="tv-empty"><div><b>Alınacak bir şey yok ✨</b>Eksikleri Atölye Notları’ndaki alışveriş listesine ekleyin.</div></div>'}
+  else{
+    var max=crit.length?10:16;
+    left='<div class="tv-shop'+(crit.length?'':' wide')+'">'+todo.slice(0,max).map(function(s){
+      var old=s.at&&Date.now()-s.at>3*864e5;
+      var who=[A.nameOf(s.yazan),agoShort(s.at)].filter(Boolean).join(' · ');
+      return '<div class="sh'+(old?' old':'')+'"><span class="bx"></span><span class="t"><b>'+esc(s.ad)+'</b>'+(who?'<small>'+esc(who)+'</small>':'')+'</span>'+(s.miktar?'<span class="m">'+esc(s.miktar)+'</span>':'')+'</div>';
+    }).join('')+(todo.length>max?'<div class="tv-more">+'+(todo.length-max)+' ürün daha</div>':'')+'</div>';
+  }
+  if(!crit.length)return h+left;
+  var right='<div class="tv-sc"><h3>Stokta azalanlar</h3>'+crit.slice(0,8).map(function(x){
+    var c=x.c, nm=[c.type||'Malzeme',c.decor].filter(Boolean).join(' · '), sb=[c.thickness&&(c.thickness+' mm'),c.brand].filter(Boolean).join(' · ');
+    return '<div class="si'+(x.q<=0?' out':' crit')+'"><span class="t"><b>'+esc(nm)+'</b>'+(sb?'<small>'+esc(sb)+'</small>':'')+'</span><span class="q"><strong>'+fmtN(x.q)+'</strong><small>min '+x.min+'</small></span></div>';
+  }).join('')+(crit.length>8?'<div class="tv-more">+'+(crit.length-8)+' daha</div>':'')+'<small class="nt">Plaka Stok Yönetimi’nden</small></div>';
+  return h+'<div class="tv-shopwrap"><div class="tv-sl">'+left+'</div>'+right+'</div>';
+}
+
 function noData(){
   return '<div class="tv-empty"><div><b>İş listesi bağlı değil</b>Panonun dolması için iş listesi hesabınla buluta bağlan.<br><button type="button" class="tv-btn" data-tv="login">☁ Buluta bağlan</button></div></div>';
 }
@@ -1987,6 +2054,7 @@ tv.addEventListener('click',function(e){
   else if(b.dataset.tv==='pause'){paused=!paused;tv.classList.toggle('paused',paused);paint(false);schedule()}
   else if(b.dataset.tv==='login')D.login();
   else if(b.dataset.tv==='set'){setOpen=!setOpen;paint(false)}
+  else if(b.dataset.tv==='atolye-login'&&AT())AT().login();
 });
 addEventListener('keydown',function(e){
   if(!open)return;
@@ -2149,6 +2217,17 @@ function compute(){
     }
   }
 
+  /* Atölye Notları alışveriş listesi */
+  var A=window.AcanlarAtolye;
+  if(A&&A.loaded()){
+    var todo=A.todo();
+    if(todo.length){
+      add('atolyenot',badge('amber',todo.length+' ürün alınacak'));
+      var old=todo.filter(function(s){return s.at&&Date.now()-s.at>3*DAY}).length;
+      if(old)add('atolyenot',badge('',old+' ürün 3 günden eski'));
+    }else add('atolyenot',badge('ok','Alışveriş listesi boş'));
+  }
+
   if(out.yonetim||S.files||S.cards){
     if(!crit&&!warn)(out.yonetim=out.yonetim||[]).unshift(badge('ok','Acil konu yok'));
   }
@@ -2218,11 +2297,92 @@ window.AcanlarLive={
   data:function(){return S},
   connected:function(){return !!uidOn},
   loaded:function(k){return S[k]!=null},
-  num:num,arr:arr,parseDate:parseDate,sod:sod
+  num:num,arr:arr,parseDate:parseDate,sod:sod,
+  refresh:function(){schedule()}
 };
 /* gün dönünce ve "x dk önce" yazıları için dakikada bir tazele */
 setInterval(schedule,60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)schedule()});
+})();
+</script>
+<script id="acanlar-atolye-js">
+/* ==========================================================
+   Atölye Notları → alışveriş listesi (ayrı Firebase projesi: tamir-2182c)
+   SADECE OKUR. Ekleme / işaretleme Atölye Notları uygulamasından yapılır.
+   ========================================================== */
+(function(){
+'use strict';
+var CFG={apiKey:'AIzaSyDbYrNjjpSRlVms54jFrgw4_DJ5VwVQtJA',authDomain:'tamir-2182c.firebaseapp.com',projectId:'tamir-2182c',storageBucket:'tamir-2182c.firebasestorage.app',messagingSenderId:'6072716976',appId:'1:6072716976:web:13dc3271cfea70dbb27575'};
+var COL='atolye_ayarlar', TUR='alisveris', NAME='atolye';
+var app=null, auth=null, user=null, items=null, names={}, err=null, stops=[], ready=false;
+var $=function(id){return document.getElementById(id)};
+
+function low(s){return String(s||'').toLocaleLowerCase('tr')}
+function nameOf(e){var k=low(e);return names[k]||(e?String(e).split('@')[0]:'')}
+function refresh(){
+  if(window.AcanlarLive&&AcanlarLive.refresh)AcanlarLive.refresh();
+  else if(window.AcanlarTV&&AcanlarTV.refresh)AcanlarTV.refresh();
+}
+function stopAll(){stops.forEach(function(f){try{f()}catch(e){}});stops=[]}
+
+function watch(u){
+  stopAll();items=null;err=null;
+  if(!u){refresh();return}
+  var db=app.firestore();
+  stops.push(db.collection(COL).where('tur','==',TUR).onSnapshot(function(s){
+    items=s.docs.map(function(d){var x=d.data()||{};x.id=d.id;return x});err=null;refresh();
+  },function(e){err=(e&&e.code)||'hata';items=null;refresh()}));
+  stops.push(db.collection(COL).doc('genel').onSnapshot(function(s){
+    var m=(s.exists&&s.data()&&s.data().user_names)||{};names={};Object.keys(m).forEach(function(k){names[low(k)]=m[k]});refresh();
+  },function(){}));
+}
+function start(){
+  if(ready)return Promise.resolve();
+  if(!window.AcanlarCloud)return Promise.reject();
+  return AcanlarCloud().then(function(){
+    if(ready)return;
+    app=firebase.apps.filter(function(a){return a.name===NAME})[0]||firebase.initializeApp(CFG,NAME);
+    auth=app.auth();ready=true;
+    auth.onAuthStateChanged(function(u){user=u||null;watch(user)});
+  });
+}
+
+/* ---------- Giriş penceresi ---------- */
+var dlg=$('atolyeLogin');
+function msg(t){var e=$('alErr');e.textContent=t||'';e.hidden=!t}
+function openLogin(){
+  msg('');if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+  setTimeout(function(){$('alEmail').focus()},50);
+  start().catch(function(){msg('Buluta ulaşılamıyor. İnternet bağlantını kontrol et.')});
+}
+function closeLogin(){if(dlg.close)dlg.close();else dlg.removeAttribute('open');$('alPass').value=''}
+$('alCancel').onclick=closeLogin;
+$('alForm').onsubmit=function(e){
+  e.preventDefault();
+  var em=$('alEmail').value.trim(),pw=$('alPass').value;
+  if(!em||!pw){msg('E-posta ve şifreni gir.');return}
+  var go=$('alGo');go.disabled=true;go.textContent='Bağlanıyor…';msg('');
+  start().then(function(){return auth.signInWithEmailAndPassword(em,pw)}).then(closeLogin).catch(function(x){
+    var c=(x&&x.code)||'';
+    msg(/invalid|wrong-password|user-not-found/.test(c)?'E-posta veya şifre hatalı.':c==='auth/too-many-requests'?'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.':(/network/.test(c)||!navigator.onLine||!c)?'Buluta ulaşılamıyor. İnternet bağlantını kontrol et.':'Giriş yapılamadı ('+c+').');
+  }).then(function(){go.disabled=false;go.textContent='Giriş yap'});
+};
+
+/* Daha önce giriş yapıldıysa oturum kendiliğinden açılır */
+if('requestIdleCallback' in window)requestIdleCallback(function(){start().catch(function(){})},{timeout:3500});
+else setTimeout(function(){start().catch(function(){})},1800);
+
+window.AcanlarAtolye={
+  connected:function(){return !!user},
+  loaded:function(){return !!user&&items!==null},
+  error:function(){return err},
+  /* alınacaklar: eklenme sırasına göre */
+  todo:function(){return (items||[]).filter(function(s){return !s.alindi&&String(s.ad||'').trim()}).sort(function(a,b){return (a.at||0)-(b.at||0)})},
+  got:function(){return (items||[]).filter(function(s){return s.alindi}).sort(function(a,b){return (b.alindi_at||0)-(a.alindi_at||0)})},
+  nameOf:nameOf,
+  login:openLogin,
+  logout:function(){if(auth&&confirm('Atölye hesabı bağlantısı bu tarayıcıda kapatılsın mı?'))auth.signOut()}
+};
 })();
 </script>
 </body>
